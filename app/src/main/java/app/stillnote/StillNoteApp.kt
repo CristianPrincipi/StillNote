@@ -196,20 +196,25 @@ class StillNoteApp : Application() {
         watchWidget()
     }
 
-    /** Draws the widget's two mockup frames, and the two picker previews, from the sample tasks into [dir]. */
+    /**
+     * Draws the widget's two mockup frames, the Project widget at the same two sizes, and the two
+     * picker previews, from the sample tasks into [dir].
+     */
     fun renderWidgetMockups(dir: File) {
         check(BuildConfig.DEBUG)
         val open = FakeData.tasks().filter { it.date == FakeData.today && !it.done }.sortedWith(TaskOrder.widget)
         val note = WidgetNote(FakeData.today, open, HandFont.Handwritten)
+        val work = FakeData.projects().first()
+        val project = WidgetNote(FakeData.today, work.open, HandFont.Handwritten, WidgetList.Project(work.name))
         val painter = WidgetPainter(this)
         dir.mkdirs()
         val drawings = mapOf(
             "15-widget-2x2" to painter.paintMockup(note, WidgetKind.Square),
             "16-widget-4x2" to painter.paintMockup(note, WidgetKind.Wide),
             "widget_preview" to painter.paintPreview(note),
-            "project_widget_preview" to painter.paintPreview(
-                WidgetNote(FakeData.today, FakeData.projects().first().open, HandFont.Handwritten, WidgetList.Project(FakeData.projects().first().name)),
-            ),
+            "project-widget-2x2" to painter.paintMockup(project, WidgetKind.Square),
+            "project-widget-4x2" to painter.paintMockup(project, WidgetKind.Wide),
+            "project_widget_preview" to painter.paintPreview(project),
         )
         for ((name, bitmap) in drawings) {
             File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }

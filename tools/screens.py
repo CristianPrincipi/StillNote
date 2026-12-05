@@ -5,7 +5,9 @@
 
 The first-run flow, Settings and the Notion states are covered by tools/notion_e2e.py. The widget's
 two mockups (15, 16) are drawn by the app itself at the mockups' own size and compared; then the
-real widget is put on the home screen and saved as m3-widget-home.png.
+real widget is put on the home screen and saved as m3-widget-home.png. The Project widget has no
+mockup: it is drawn at the same two sizes for a look, then placed on the "Work" project through its
+picker, which is saved as m3-project-picker.png, and the home screen as m3-project-widget-home.png.
 
 Needs adb, Pillow, and the debug build installed on an emulator set to the mockup's page:
 
@@ -115,15 +117,27 @@ def home():
     time.sleep(1.5)
 
 
-def place_widget(*extras):
-    """Puts the widget on the home screen unless one is there already, and leaves the home screen showing.
+def swipe_to_next_page():
+    """Swipes the home screen one page on."""
+    width, height = (int(v) for v in re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size").splitlines()[-1]).groups())
+    adb("shell", "input", "swipe", str(width * 9 // 10), str(height // 2), str(width // 10), str(height // 2), "300")
+    time.sleep(1.5)
 
-    [extras] go to the app's launch, which asks the launcher to pin the widget.
+
+def place_widget(*extras, pin="pin_widget", placed=("Today, ",)):
+    """Puts a widget on the home screen unless one is there already, and leaves the home screen showing.
+
+    [extras] go to the app's launch, which asks the launcher to pin the widget that [pin] names. A
+    label starting with one of [placed] means it is there already.
     """
     home()
-    if any(label.startswith("Today, ") for label, _ in nodes()):
+    if any(label.startswith(placed) for label, _ in nodes()):
         return
-    launch(*extras, "--ez", "pin_widget", "true")
+    # The launcher puts pinned widgets on the next page once the first is full.
+    swipe_to_next_page()
+    if any(label.startswith(placed) for label, _ in nodes()):
+        return
+    launch(*extras, "--ez", pin, "true")
     wait_for_label("Add to home screen")
     tap("Add to home screen")
     home()
@@ -171,6 +185,29 @@ def widgets():
     place_widget("--ez", "demo", "true")
     wait_for_label("Today, 4 to do")
     with open(os.path.join(OUT, "m3-widget-home.png"), "wb") as file:
+        file.write(adb("exec-out", "screencap", "-p", binary=True))
+    project_widget()
+
+
+def project_widget():
+    """The Project widget drawn at the mockups' two sizes, then placed on "Work" through its picker.
+
+    A widget the app pins skips the picker, as Android does for pinned widgets, so it starts on
+    "Pick a project." and a tap opens the picker; placed from the launcher, the picker comes first.
+    """
+    for name in ("project-widget-2x2", "project-widget-4x2"):
+        pull(f"files/widgets/{name}.png", name + ".png")
+    place_widget("--ez", "demo", "true", pin="pin_project_widget", placed=("Work, ", "Pick a project"))
+    if any(label == "Pick a project" for label, _ in nodes()):
+        tap("Pick a project")
+        wait_for_label("Work")
+        tap("Work")
+        shot("m3-project-picker")
+        # The picker goes back to the home page the widget is on; Home again would leave for the first.
+        tap("Place it")
+        time.sleep(2)
+    wait_for_label("Work, 6 to do")
+    with open(os.path.join(OUT, "m3-project-widget-home.png"), "wb") as file:
         file.write(adb("exec-out", "screencap", "-p", binary=True))
 
 
