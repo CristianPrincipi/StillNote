@@ -17,6 +17,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.stillnote.ui.StillNoteRoot
 import app.stillnote.ui.theme.Page
 import app.stillnote.ui.theme.page
+import app.stillnote.widget.ProjectWidgetReceiver
 import app.stillnote.widget.TodayWidgetReceiver
 import java.io.File
 import kotlinx.coroutines.delay
@@ -34,7 +35,8 @@ class MainActivity : ComponentActivity() {
             intent.getStringExtra("notion_url")?.let(app::setDebugNotionUrl)
             if (intent.getBooleanExtra("demo", false)) app.enterDemo()
             if (intent.getBooleanExtra("render_widgets", false)) app.renderWidgetMockups(File(filesDir, "widgets"))
-            if (intent.getBooleanExtra("pin_widget", false)) pinWidget()
+            if (intent.getBooleanExtra("pin_widget", false)) pinWidget(TodayWidgetReceiver::class.java)
+            if (intent.getBooleanExtra("pin_project_widget", false)) pinWidget(ProjectWidgetReceiver::class.java)
         }
         // After a rotation the intent is the same old one, already handled.
         if (savedInstanceState == null) receive(intent)
@@ -79,9 +81,9 @@ class MainActivity : ComponentActivity() {
         window.setBackgroundDrawable(page.ground.toArgb().toDrawable())
     }
 
-    /** Debug builds only: asks the launcher to place the widget, for tools/screens.py. */
-    private fun pinWidget() {
-        getSystemService(AppWidgetManager::class.java).requestPinAppWidget(ComponentName(this, TodayWidgetReceiver::class.java), null, null)
+    /** Debug builds only: asks the launcher to place a widget, for tools/screens.py. */
+    private fun pinWidget(receiver: Class<*>) {
+        getSystemService(AppWidgetManager::class.java).requestPinAppWidget(ComponentName(this, receiver), null, null)
     }
 
     private companion object {

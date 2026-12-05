@@ -52,13 +52,28 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import java.time.format.TextStyle as DateStyle
 
-/** What the widget shows: today's open tasks in the widget's order, in the user's hand font. */
-data class WidgetNote(val today: LocalDate, val open: List<Task>, val font: HandFont)
+/** What a widget shows: the open tasks of [list] in its order, in the user's hand font. */
+data class WidgetNote(val today: LocalDate, val open: List<Task>, val font: HandFont, val list: WidgetList = WidgetList.Today)
+
+/** Whose tasks a widget shows. */
+sealed interface WidgetList {
+    /** Today's open tasks, High to None. */
+    data object Today : WidgetList
+
+    /** Every open task of the project [name], soonest first; null until one is picked. */
+    data class Project(val name: String?) : WidgetList
+}
 
 /** Where a tap on the widget leads. */
 sealed interface WidgetTap {
     data object OpenToday : WidgetTap
-    data object NewTask : WidgetTap
+    data object OpenProjects : WidgetTap
+
+    /** The project picker, for a project widget that has none yet. */
+    data object PickProject : WidgetTap
+
+    /** The new-task note, on [project] when there is one. */
+    data class NewTask(val project: String? = null) : WidgetTap
     data class Complete(val taskId: String) : WidgetTap
     data class Edit(val taskId: String) : WidgetTap
 }
@@ -231,19 +246,41 @@ class WidgetPainter(private val context: Context) {
         val bottom = size.height - kind.padding.bottom.dp.toPx()
         val count = note.open.size
 
-        // Header: "Today" with the count or the date beside it on one baseline, and the "+" on the right.
+        // Header: "Today" or the project's name with the count or the date beside it on one
+        // baseline, and the "+" on the right. A long name is cut off so the count still fits.
+        val list = note.list
+        val project = (list as? WidgetList.Project)?.let { it.name ?: "Project" }
+        val heading = project ?: "Today"
+        val unpicked = list is WidgetList.Project && list.name == null
+        val open = when {
+            unpicked -> WidgetTap.PickProject
+            project != null -> WidgetTap.OpenProjects
+            else -> WidgetTap.OpenToday
+        }
         val plus = kind.plusBox.dp.toPx()
-        val today = measurer.measure("Today", handStyle(note.font.family, kind.titleSize, FontWeight.Bold, lineHeight = 1.1f))
-        val todayTop = top + (plus - today.size.height) / 2f
-        drawText(today, topLeft = Offset(left, todayTop))
-        val aside = if (kind.wide) "${note.today.short()} · $count to do".uppercase(Locale.ENGLISH) else "$count"
+        val aside = when {
+            unpicked -> ""
+            !kind.wide -> "$count"
+            project != null -> "$count to do".uppercase(Locale.ENGLISH)
+            else -> "${note.today.short()} · $count to do".uppercase(Locale.ENGLISH)
+        }
         val asideStyle = if (kind.wide) monoStyle(11f, letterSpacing = 0.14.em) else monoStyle(12f)
-        val asideLeft = left + today.size.width + kind.asideGap.dp.toPx()
+        val asideWidth = measurer.line(aside, asideStyle, right - left).size.width
+        val gap = kind.asideGap.dp.toPx()
+        val title = measurer.line(heading, handStyle(note.font.family, kind.titleSize, FontWeight.Bold, lineHeight = 1.1f), right - plus - left - gap - asideWidth)
+        val titleTop = top + (plus - title.size.height) / 2f
+        drawText(title, topLeft = Offset(left, titleTop))
+        val asideLeft = left + title.size.width + gap
         val asideText = measurer.line(aside, asideStyle, right - plus - asideLeft)
-        drawText(asideText, topLeft = Offset(asideLeft, todayTop + today.firstBaseline - asideText.firstBaseline))
+        drawText(asideText, topLeft = Offset(asideLeft, titleTop + title.firstBaseline - asideText.firstBaseline))
         drawPlus(Offset(right - plus / 2, top + plus / 2), 22.dp.toPx())
-        areas += Triple(Rect(0f, 0f, right - plus, top + plus), WidgetTap.OpenToday, "Today, $count to do")
-        areas += Triple(Rect(right - plus, 0f, size.width, top + plus), WidgetTap.NewTask, "Add a task")
+        areas += Triple(Rect(0f, 0f, right - plus, top + plus), open, if (unpicked) "Pick a project" else "$heading, $count to do")
+        areas += if (project != null) {
+            val name = (list as WidgetList.Project).name
+            Triple(Rect(right - plus, 0f, size.width, top + plus), WidgetTap.NewTask(name), if (name != null) "Add a task to $name" else "Add a task")
+        } else {
+            Triple(Rect(right - plus, 0f, size.width, top + plus), WidgetTap.NewTask(), "Add a task")
+        }
 
         // Rows: the mockup's number, less one for each row's height the note is shorter than the
         // mockup. The 4×2 has no room under its rows, so when more are waiting the "+N more" line
@@ -272,7 +309,9 @@ class WidgetPainter(private val context: Context) {
                 val gap = kind.rowGap.dp.toPx()
                 val marks = measurer.line(task.priority.marks, monoStyle(11f, FontWeight.Medium, ink), marksWidth)
                 drawText(marks, topLeft = Offset(right - marks.size.width, middle - marks.size.height / 2f))
-                val time = measurer.line(task.time?.format(TimeFormat).orEmpty(), monoStyle(11f, letterSpacing = 0.03.em), right - left)
+                // A project's tasks are on many days, so the column gives the day unless it is today.
+                val label = if (project != null) task.whenLabel(note.today, TimeFormat) else task.time?.format(TimeFormat).orEmpty()
+                val time = measurer.line(label, monoStyle(11f, letterSpacing = 0.03.em), right - left)
                 val timeRight = right - marksWidth - gap
                 drawText(time, topLeft = Offset(timeRight - time.size.width, middle - time.size.height / 2f))
                 titleRight = timeRight - time.size.width - gap
@@ -285,8 +324,8 @@ class WidgetPainter(private val context: Context) {
                 )
             }
             val titleLeft = left + kind.checkWidth.dp.toPx() + kind.rowGap.dp.toPx()
-            val title = measurer.line(task.title, handStyle(note.font.family, kind.rowTitleSize, color = ink), titleRight - titleLeft)
-            drawText(title, topLeft = Offset(titleLeft, middle - title.size.height / 2f))
+            val row = measurer.line(task.title, handStyle(note.font.family, kind.rowTitleSize, color = ink), titleRight - titleLeft)
+            drawText(row, topLeft = Offset(titleLeft, middle - row.size.height / 2f))
             // The circle's strip completes the task and the rest of the row opens it in the app.
             // Rows are only about 30 tall, so the strip is at least 48 wide to make up for it.
             val check = max(titleLeft, 48.dp.toPx())
@@ -299,11 +338,17 @@ class WidgetPainter(private val context: Context) {
         if (more > 0) {
             val line = measurer.line("+$more more", monoStyle(10.5f, letterSpacing = 0.08.em), right - left)
             drawText(line, topLeft = Offset(left + kind.checkWidth.dp.toPx(), bottom - line.size.height))
-            areas += Triple(Rect(0f, listBottom, size.width, size.height), WidgetTap.OpenToday, "$more more, open Today")
+            areas += Triple(Rect(0f, listBottom, size.width, size.height), open, "$more more, open ${if (project != null) "Projects" else "Today"}")
         }
         if (count == 0) {
-            val empty = measurer.line(if (kind.wide) "All clear for today." else "All clear.", handStyle(note.font.family, 20f), right - left)
+            val message = when {
+                unpicked -> "Pick a project."
+                kind.wide && project == null -> "All clear for today."
+                else -> "All clear."
+            }
+            val empty = measurer.line(message, handStyle(note.font.family, 20f), right - left)
             drawText(empty, topLeft = Offset(left + (right - left - empty.size.width) / 2f, listTop + (bottom - listTop - empty.size.height) / 2f))
+            if (unpicked) areas += Triple(Rect(0f, top + plus, size.width, size.height), WidgetTap.PickProject, "Pick a project")
         }
         return areas
     }
@@ -357,6 +402,15 @@ private val Priority.ink: Color
         Priority.Low -> StillColors.inkLow
         Priority.None -> StillColors.ink
     }
+
+/** The 4×2's column for a project's task: its time today, or else its day ("Today", "13 Oct"). */
+private fun Task.whenLabel(today: LocalDate, timeFormat: DateTimeFormatter): String {
+    val day = date ?: return ""
+    return when {
+        day == today -> time?.format(timeFormat) ?: "Today"
+        else -> "${day.dayOfMonth} ${day.month.getDisplayName(DateStyle.SHORT, Locale.ENGLISH)}"
+    }
+}
 
 /** "Mon 12 Oct" */
 private fun LocalDate.short(): String =

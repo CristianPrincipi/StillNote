@@ -101,18 +101,19 @@ private fun MainScreens(settings: SettingsViewModel, setup: SetupViewModel, laun
     var newProjectOpen by rememberSaveable { mutableStateOf(false) }
     val sheetOpen = draft != null || newProjectOpen
 
-    // The widget's header and "+N more" open Today. Its "+" opens the note, and a row opens its task
-    // in the note to change it, unless a note is already being written.
+    // A widget's header and "+N more" open Today, or Projects from a project's widget. Its "+" opens
+    // the note, on the widget's project if it has one, and a row opens its task in the note to change
+    // it, unless a note is already being written.
     val request by launchRequest.collectAsStateWithLifecycle()
     LaunchedEffect(request) {
         val asked = request ?: return@LaunchedEffect
-        tab = Tab.Tasks
+        tab = if (asked == LaunchRequest.Projects) Tab.Projects else Tab.Tasks
         settingsOpen = false
         addMenuOpen = false
         newProjectOpen = false
         when (asked) {
-            LaunchRequest.Today -> Unit
-            LaunchRequest.NewTask -> if (newTask.draft.value == null) newTask.open()
+            LaunchRequest.Today, LaunchRequest.Projects -> Unit
+            is LaunchRequest.NewTask -> if (newTask.draft.value == null) newTask.open(asked.project)
             is LaunchRequest.EditTask -> newTask.openToEdit(asked.taskId)
         }
         launchRequest.value = null
