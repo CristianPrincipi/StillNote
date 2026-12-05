@@ -120,8 +120,9 @@ class NewTaskViewModel(
         _askNotifications.value = false
     }
 
-    fun open() {
-        _draft.value = NewTaskDraft(today = clock.today.value)
+    /** Opens an empty note, on [project] when it comes from that project's widget. */
+    fun open(project: String? = null) {
+        _draft.value = NewTaskDraft(today = clock.today.value, projectPicked = project != null, project = project)
     }
 
     /** Opens the note from the Projects page: the project picker is already open, on [project]. */

@@ -2,4 +2,6 @@
     <string name="app_name">StillNote</string>
     <string name="widget_name">Today</string>
     <string name="widget_description">Today\'s open tasks on a post-it. Tick one off, or tap it to change it.</string>
+    <string name="project_widget_name">Project</string>
+    <string name="project_widget_description">One project\'s open tasks on a post-it, whatever their day. Tick one off, or tap it to change it.</string>
 </resources>

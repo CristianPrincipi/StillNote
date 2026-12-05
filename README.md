@@ -41,9 +41,9 @@ as described under [Setup](#setup).
 - **Reminders**: every timed task reminds you 5 to 60 minutes before (10 by default, or its own in
   the clock picker). The notification has *Done*, *Later* and *Edit*. A morning list can show
   today's tasks that have no time, at a time you choose.
-- **Home screen widget**: one resizable widget with today's tasks on a post-it. Tick a task off,
-  open one, or add a new one without opening the app. At 4×2 it also shows each task's time and
-  priority.
+- **Home screen widgets**: resizable post-its with today's tasks, or with one project's open
+  tasks (picked when you place it, and again by holding it). Tick a task off, open one, or add a
+  new one without opening the app. At 4×2 they also show each task's time or day and priority.
 - **Two palettes and three fonts**: *Canary* (light) or *Night* (a dark page with the same paper
   notes), and your words in *Handwritten*, *Typewriter* or *Bookish* type.
 - **Two-way Notion sync**, offline-first. Every change is saved on the phone immediately and sent to
@@ -121,7 +121,7 @@ app/src/main/java/app/stillnote/
 │  ├─ today/  calendar/  projects/  newtask/  settings/  setup/
 │  ├─ components/   paper, post-its, pickers, icons, pull-to-sync
 │  └─ theme/        colours, palettes, fonts, shapes
-└─ widget/          the Glance widget and the painter that draws it
+└─ widget/          the Glance widgets, the painter that draws them and the project picker
 design/             the design: spec, mockups as PNG and HTML, and their sources
 tools/              Python scripts that drive the app on an emulator, and a fake Notion
 ```

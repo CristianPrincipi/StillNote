@@ -27,8 +27,11 @@ import app.stillnote.data.notion.PreferencesDatabaseStore
 import app.stillnote.data.notion.PullWorker
 import app.stillnote.data.notion.PushWorker
 import app.stillnote.reminders.Reminders
+import app.stillnote.widget.ProjectWidget
+import app.stillnote.widget.ProjectWidgetStore
 import app.stillnote.widget.TodayWidget
 import app.stillnote.widget.WidgetKind
+import app.stillnote.widget.WidgetList
 import app.stillnote.widget.WidgetNote
 import app.stillnote.widget.WidgetPainter
 import kotlinx.coroutines.CoroutineScope
@@ -65,6 +68,7 @@ class StillNoteApp : Application() {
         NotionAccount(notion, KeystoreTokenVault(File(filesDir, "notion_token")), PreferencesDatabaseStore(this), database.tasks())
     }
     val sync: NotionSync by lazy { NotionSync(account, notion, database.tasks()) }
+    val projectWidgets: ProjectWidgetStore by lazy { ProjectWidgetStore(this) }
 
     lateinit var clock: AppClock
         private set
@@ -111,13 +115,30 @@ class StillNoteApp : Application() {
     }
 
     /**
-     * Redraws the widget whenever what it shows changes, for as long as the app runs: after a
-     * change made in the app or the widget, a sync, a new font, or midnight. A widget that is on
+     * What a project's widget shows, kept current: the open tasks of the project [name] names, in
+     * the Projects card's order, whatever their day. A project that is gone shows none.
+     */
+    fun projectWidgetNotes(name: Flow<String?>): Flow<WidgetNote> =
+        combine(name, tasks.observeProjects(), settings.handFont, clock.today) { project, projects, font, today ->
+            val open = projects.firstOrNull { it.name == project }?.open.orEmpty()
+            WidgetNote(today, open, font, WidgetList.Project(project))
+        }.distinctUntilChanged()
+
+    /**
+     * Redraws the widgets whenever what they show changes, for as long as the app runs: after a
+     * change made in the app or a widget, a sync, a new font, or midnight. A widget that is on
      * screen already redraws by itself; this reaches the ones whose drawing has gone to sleep.
      */
     private fun watchWidget() {
         widgetWatch?.cancel()
-        widgetWatch = scope.launch { widgetNotes().collect { TodayWidget().updateAll(this@StillNoteApp) } }
+        widgetWatch = scope.launch {
+            launch { widgetNotes().collect { TodayWidget().updateAll(this@StillNoteApp) } }
+            launch {
+                combine(tasks.observeProjects(), settings.handFont, clock.today) { projects, font, today -> Triple(projects, font, today) }
+                    .distinctUntilChanged()
+                    .collect { ProjectWidget().updateAll(this@StillNoteApp) }
+            }
+        }
     }
 
     /** Runs [work] for a broadcast receiver, which Android keeps alive until [result] is finished. */
@@ -175,17 +196,25 @@ class StillNoteApp : Application() {
         watchWidget()
     }
 
-    /** Draws the widget's two mockup frames, and the picker preview, from the sample tasks into [dir]. */
+    /**
+     * Draws the widget's two mockup frames, the Project widget at the same two sizes, and the two
+     * picker previews, from the sample tasks into [dir].
+     */
     fun renderWidgetMockups(dir: File) {
         check(BuildConfig.DEBUG)
         val open = FakeData.tasks().filter { it.date == FakeData.today && !it.done }.sortedWith(TaskOrder.widget)
         val note = WidgetNote(FakeData.today, open, HandFont.Handwritten)
+        val work = FakeData.projects().first()
+        val project = WidgetNote(FakeData.today, work.open, HandFont.Handwritten, WidgetList.Project(work.name))
         val painter = WidgetPainter(this)
         dir.mkdirs()
         val drawings = mapOf(
             "15-widget-2x2" to painter.paintMockup(note, WidgetKind.Square),
             "16-widget-4x2" to painter.paintMockup(note, WidgetKind.Wide),
             "widget_preview" to painter.paintPreview(note),
+            "project-widget-2x2" to painter.paintMockup(project, WidgetKind.Square),
+            "project-widget-4x2" to painter.paintMockup(project, WidgetKind.Wide),
+            "project_widget_preview" to painter.paintPreview(project),
         )
         for ((name, bitmap) in drawings) {
             File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }

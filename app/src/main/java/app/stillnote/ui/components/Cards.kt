@@ -125,9 +125,12 @@ fun RadioRow(
     }
 }
 
-/** The top of a setup step: progress squares with "STEP 1 OF 3" (or just "LAST STEP"), a title and a line of intro. */
+/**
+ * The top of a setup step: progress squares with "STEP 1 OF 3" (or just "LAST STEP"), a title and
+ * a line of intro. With [label], that label alone takes the squares' and the step's place.
+ */
 @Composable
-fun StepHeader(title: String, intro: String, modifier: Modifier = Modifier, step: Int? = null, of: Int = 3) {
+fun StepHeader(title: String, intro: String, modifier: Modifier = Modifier, step: Int? = null, of: Int = 3, label: String? = null) {
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -135,13 +138,13 @@ fun StepHeader(title: String, intro: String, modifier: Modifier = Modifier, step
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (step != null) {
+            if (step != null && label == null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     repeat(of) { index -> ProgressSquare(filled = index < step) }
                 }
             }
             MonoText(
-                if (step == null) "LAST STEP" else "STEP $step OF $of",
+                label ?: if (step == null) "LAST STEP" else "STEP $step OF $of",
                 11f,
                 letterSpacing = 0.16.em,
             )
