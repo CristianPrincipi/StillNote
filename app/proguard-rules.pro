@@ -4,3 +4,8 @@
 -keepclassmembers class * implements androidx.glance.appwidget.action.ActionCallback {
     public <init>();
 }
+
+# Glance tells widgets apart by their GlanceAppWidget's class name: updateAll() redraws every
+# widget whose receiver names that class. R8 merged TodayWidget and ProjectWidget into one class,
+# so redrawing the Today widgets drew Today on the Project widgets too. Keep each one whole.
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget
