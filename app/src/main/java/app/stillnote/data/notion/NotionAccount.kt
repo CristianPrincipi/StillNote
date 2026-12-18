@@ -1,6 +1,7 @@
 package app.stillnote.data.notion
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -14,8 +15,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-/** The database the app syncs with, how its properties map to a task, and the optional project registry. */
-data class Database(val id: String, val name: String, val mapping: PropertyMapping, val registry: Registry? = null)
+/**
+ * The database the app syncs with, how its properties map to a task, and the optional project
+ * registry. [registryDecided] is false for a database saved before registries existed: setup then
+ * still offers one, while a registry turned off on purpose stays off.
+ */
+data class Database(
+    val id: String,
+    val name: String,
+    val mapping: PropertyMapping,
+    val registry: Registry? = null,
+    val registryDecided: Boolean = registry != null,
+)
 
 /** Everything a sync needs. */
 data class Connection(val token: String, val database: Database)
@@ -33,10 +44,12 @@ class PreferencesDatabaseStore(private val context: Context) : DatabaseStore {
     private val name = stringPreferencesKey("data_source_name")
     private val mapping = stringPreferencesKey("property_mapping")
     private val registry = stringPreferencesKey("project_registry")
+    private val registryDecided = booleanPreferencesKey("project_registry_decided")
 
     override val database: Flow<Database?> = context.notionDataStore.data.map { prefs ->
         val mapping = prefs[mapping]?.let(PropertyMapping::fromJson) ?: return@map null
-        Database(prefs[id] ?: return@map null, prefs[name].orEmpty(), mapping, prefs[registry]?.let(Registry::fromJson))
+        val chosen = prefs[registry]?.let(Registry::fromJson)
+        Database(prefs[id] ?: return@map null, prefs[name].orEmpty(), mapping, chosen, prefs[registryDecided] == true || chosen != null)
     }
 
     override suspend fun save(database: Database?) {
@@ -49,6 +62,7 @@ class PreferencesDatabaseStore(private val context: Context) : DatabaseStore {
                 prefs[mapping] = database.mapping.toJson()
                 val chosen = database.registry
                 if (chosen == null) prefs.remove(registry) else prefs[registry] = chosen.toJson()
+                prefs[registryDecided] = database.registryDecided
             }
         }
     }
@@ -108,7 +122,7 @@ class NotionAccount(
     suspend fun choose(source: DataSource, mapping: PropertyMapping, registry: Registry? = null) {
         val current = store.database.first()
         if (current?.id != source.id) tasks.deleteSynced() else if (current.registry != registry) tasks.clearRegistry()
-        store.save(Database(source.id, source.name, mapping, registry))
+        store.save(Database(source.id, source.name, mapping, registry, registryDecided = true))
     }
 
     /** Forgets the token and the database. Tasks that came from Notion leave the phone; they stay in Notion. */

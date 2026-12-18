@@ -9,6 +9,7 @@ import app.stillnote.data.HandFont
 import app.stillnote.data.Palette
 import app.stillnote.data.SettingsStore
 import app.stillnote.data.notion.DataSource
+import app.stillnote.data.notion.Database
 import app.stillnote.data.notion.Field
 import app.stillnote.data.notion.NotionAccount
 import app.stillnote.data.notion.NotionException
@@ -23,6 +24,26 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class SetupStep { Welcome, Token, Database, Look }
+
+/** How the Project groups box starts for a database: see [registryStart]. */
+sealed interface RegistryStart {
+    data class Keep(val registry: Registry) : RegistryStart
+
+    data object Off : RegistryStart
+
+    data object Guess : RegistryStart
+}
+
+/**
+ * The saved registry of [saved], the database being shown if it is the one in use; or off, when
+ * it was turned off on purpose; or a guess, for another database or one saved before registries
+ * existed, which never had the choice.
+ */
+fun registryStart(saved: Database?): RegistryStart = when {
+    saved?.registry != null -> RegistryStart.Keep(saved.registry)
+    saved != null && saved.registryDecided -> RegistryStart.Off
+    else -> RegistryStart.Guess
+}
 
 /** The rows of the optional Project groups box (DESIGN.md §4.1). */
 enum class RegistryRowKind(val label: String) { Registry("Registry"), Group("Group"), Status("Status") }
@@ -219,13 +240,11 @@ class SetupViewModel(
                 val savedDatabase = account.database.first()?.takeIf { it.id == database.id }
                 choices = savedDatabase?.mapping?.choices() ?: PropertyMapping.guess(read)
                 schema = read
-                val savedRegistry = savedDatabase?.registry
-                when {
-                    savedRegistry != null -> databases.firstOrNull { it.id == savedRegistry.id }
-                        ?.let { readRegistry(it, savedRegistry.group, savedRegistry.status) }
-                    // An unchanged database whose registry was turned off keeps it off.
-                    savedDatabase != null -> clearRegistry()
-                    else -> guessRegistry(database)
+                when (val start = registryStart(savedDatabase)) {
+                    is RegistryStart.Keep -> databases.firstOrNull { it.id == start.registry.id }
+                        ?.let { readRegistry(it, start.registry.group, start.registry.status) }
+                    RegistryStart.Off -> clearRegistry()
+                    RegistryStart.Guess -> guessRegistry(database)
                 }
             } catch (e: NotionException) {
                 databaseError = e.explain()
