@@ -406,6 +406,8 @@ class NotionSyncTest {
 
         // Another registry, or none, drops the copy until the next sync.
         account.choose(DataSource("ds-1", "Tasks"), mapping, null)
+        // Turned off in setup, it stays off: setup won't offer it again.
+        assertTrue(store.database.first()!!.registryDecided)
         assertTrue(tasks.observeProjectGroups().first().isEmpty())
         assertTrue(tasks.observeRegistry().first().isEmpty())
     }
@@ -445,7 +447,7 @@ class NotionSyncTest {
         val other = mapping.copy(done = "c", date = "d", priority = null, project = null)
 
         account.choose(DataSource("ds-2", "Other"), other)
-        assertEquals(Database("ds-2", "Other", other), store.database.first())
+        assertEquals(Database("ds-2", "Other", other, registryDecided = true), store.database.first())
         assertEquals(listOf("mine"), all().map { it.id })
 
         // Changing only the fields of the same database keeps what is on the phone.

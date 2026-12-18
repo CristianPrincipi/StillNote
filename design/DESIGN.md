@@ -269,7 +269,7 @@ Shown once, before Today, until setup is finished. Every step has a **Back** lin
   - Matching is automatic first: by name (case-insensitive, including Italian synonyms if cheap), then by type.
   - Task name, Done and Date are **required** for Next. Priority and Project are optional; without them, those features are hidden.
 - **Project groups box** (optional; only once Project is matched): a second dashed box, `PROJECT GROUPS · OPTIONAL`, in the Fields box's style, with three rows:
-  - **Registry**: a database of projects (§5.3). Its ▾ opens a sheet of RadioRows with every database plus "Don't use", the default. The app picks one itself only if it is called "Projects" or "Progetti" and has a select called "Group" or "Gruppo".
+  - **Registry**: a database of projects (§5.3). Its ▾ opens a sheet of RadioRows with every database plus "Don't use", the default. The app picks one itself only if it is called "Projects" or "Progetti" and has a select called "Group" or "Gruppo", also for a database saved before registries existed; a registry turned off with "Don't use" and saved stays off.
   - **Group**: a select of the registry. Required while a registry is chosen.
   - **Status**: a select of the registry, or "Don't use".
   - A mono line under them: "Matches 20 of 20 projects by name", counting the Project options that have a row in the registry.
