@@ -109,10 +109,10 @@ private fun NotionSection(viewModel: SettingsViewModel, onConnectNotion: () -> U
             StatusRow(connected = false, text = "Not connected", action = "Connect", onAction = onConnectNotion)
             return@Column
         }
-        HandText("Integration token", 19f)
-        TokenField(viewModel.token, viewModel.tokenVisible, viewModel::updateToken, viewModel::toggleTokenVisible, label = "Integration token")
+        HandText("Notion token", 19f)
+        TokenField(viewModel.token, viewModel.tokenVisible, viewModel::updateToken, viewModel::toggleTokenVisible, label = "Notion token")
         MonoText(
-            "Create an internal integration at notion.so/my-integrations, then share your tasks database with it.",
+            "Create a personal access token in Notion's developer portal. With a connection, also add it to each database: ••• › Connections.",
             11.5f,
             lineHeight = 1.55f,
         )

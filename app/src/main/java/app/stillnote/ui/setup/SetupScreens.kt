@@ -98,7 +98,7 @@ import app.stillnote.ui.theme.page
 import app.stillnote.ui.theme.title
 import kotlinx.coroutines.launch
 
-private const val INTEGRATIONS_URL = "https://www.notion.so/my-integrations"
+private const val TOKENS_URL = "https://www.notion.so/developers/tokens"
 
 /** The first-run flow, or just its two Notion steps when opened from Settings. [onDone] leaves it. */
 @Composable
@@ -253,7 +253,7 @@ private fun ConnectNotionScreen(viewModel: SetupViewModel) {
     val scope = rememberCoroutineScope()
     StepPage(
         title = "Connect Notion",
-        intro = "The app reads and writes your tasks through a private Notion integration that only you control.",
+        intro = "The app reads and writes your tasks with a Notion token that only you hold.",
         step = 1,
         of = if (viewModel.fromSettings) 2 else 3,
         action = if (viewModel.checking) "Checking…" else "Connect",
@@ -262,15 +262,15 @@ private fun ConnectNotionScreen(viewModel: SetupViewModel) {
         actionEnabled = viewModel.token.isNotEmpty() && !viewModel.checking,
         bodyPadding = PaddingValues(start = 24.dp, top = 22.dp, end = 24.dp, bottom = 16.dp),
     ) {
-        HowToCard(onOpenNotion = { uriHandler.openUri(INTEGRATIONS_URL) })
+        HowToCard(onOpenNotion = { uriHandler.openUri(TOKENS_URL) })
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            HandText("Paste your secret", 19f)
+            HandText("Paste your token", 19f)
             TokenField(
                 token = viewModel.token,
                 visible = viewModel.tokenVisible,
                 onChange = viewModel::updateToken,
                 onToggleVisible = viewModel::toggleTokenVisible,
-                label = "Paste your secret",
+                label = "Paste your token",
                 height = 52.dp,
                 onPaste = {
                     scope.launch {
@@ -294,7 +294,7 @@ private fun ConnectNotionScreen(viewModel: SetupViewModel) {
     }
 }
 
-/** The index card that explains where the secret comes from. */
+/** The index card that explains where the token comes from. */
 @Composable
 private fun HowToCard(onOpenNotion: () -> Unit) {
     val shape = RoundedCornerShape(2.dp)
@@ -316,14 +316,14 @@ private fun HowToCard(onOpenNotion: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                HandText("Get your secret", 21f, weight = FontWeight.Bold)
+                HandText("Get your token", 21f, weight = FontWeight.Bold)
                 LabelButton("Open Notion", onOpenNotion, Modifier.padding(horizontal = 10.dp), trailing = StillIcons.ExternalLink, letterSpacing = 0.1f)
             }
             Column(Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 12.dp)) {
-                HowToStep(1, "Go to notion.so/my-integrations")
-                HowToStep(2, "Create a new internal integration")
-                HowToStep(3, "Copy its Internal Integration Secret")
-                HowToStep(4, "Give it access to your tasks database", "In Notion: ••• › Connections › your integration")
+                HowToStep(1, "Go to Personal access tokens")
+                HowToStep(2, "Create a token for the Notion API")
+                HowToStep(3, "Copy it: Notion shows it only once")
+                HowToStep(4, "Using a connection instead?", "Add it to your tasks database: ••• › Connections")
             }
         }
     }
@@ -346,7 +346,7 @@ private fun PickDatabaseScreen(viewModel: SetupViewModel) {
     val of = if (viewModel.fromSettings) 2 else 3
     StepPage(
         title = "Pick your tasks",
-        intro = "Databases your integration can see. Choose the one that holds your to-dos.",
+        intro = "Databases this token can see. Choose the one that holds your to-dos.",
         step = 2,
         of = of,
         action = if (viewModel.fromSettings) "Save" else "Next",
@@ -372,7 +372,7 @@ private fun PickDatabaseScreen(viewModel: SetupViewModel) {
             when {
                 viewModel.databases.isNotEmpty() -> Unit
                 viewModel.loadingDatabases -> MonoText("Looking for your databases…", 11.5f)
-                viewModel.databaseError == null -> HandText("Nothing is shared with it yet.", 19f, color = LocalInk.current.ink3)
+                viewModel.databaseError == null -> HandText("This token can't see any database yet.", 19f, color = LocalInk.current.ink3)
             }
         }
         viewModel.databaseError?.let { MonoText(it, 11f, color = LocalInk.current.alert, lineHeight = 1.6f) }
@@ -381,7 +381,7 @@ private fun PickDatabaseScreen(viewModel: SetupViewModel) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MonoText("Missing one? Connect it in Notion, then refresh.", 11f, Modifier.weight(1f), lineHeight = 1.5f)
+            MonoText("Missing one? With a connection, add it in Notion (••• › Connections), then refresh.", 11f, Modifier.weight(1f), lineHeight = 1.5f)
             LabelButton("Refresh", viewModel::refresh, Modifier.padding(start = 8.dp, end = 4.dp), leading = StillIcons.Refresh)
         }
         viewModel.selected?.let { FieldsBox(viewModel, it.name) }

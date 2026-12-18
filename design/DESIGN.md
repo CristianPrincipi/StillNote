@@ -195,7 +195,7 @@ These are line icons drawn like an ink pen: 1.6–1.8 dp stroke, round caps and 
 | tasks | note with a folded corner (also the Tasks tab icon) |
 | chevrons | left, right, down |
 | back | arrow left |
-| show secret | eye |
+| show token | eye |
 | refresh | two curved arrows |
 | external link | arrow up-right |
 
@@ -250,19 +250,22 @@ Shown once, before Today, until setup is finished. Every step has a **Back** lin
 - The app name is deliberately not shown.
 
 **Connect Notion (step 1 of 3)**
-- An index card titled "Get your secret", with an **Open Notion ↗** link to `https://www.notion.so/my-integrations` and four handwritten steps:
-  1. Go to notion.so/my-integrations
-  2. Create a new internal integration
-  3. Copy its Internal Integration Secret
-  4. Give it access to your tasks database ("In Notion: ••• › Connections › your integration")
-- Then the field labelled "Paste your secret": a TokenField with a **Paste** button (from the clipboard) and the eye.
+- Intro: "The app reads and writes your tasks with a Notion token that only you hold."
+- An index card titled "Get your token", with an **Open Notion ↗** link to `https://www.notion.so/developers/tokens` (the developer portal's personal access tokens) and four handwritten steps:
+  1. Go to Personal access tokens
+  2. Create a token for the Notion API
+  3. Copy it: Notion shows it only once
+  4. Using a connection instead? ("Add it to your tasks database: ••• › Connections")
+- *Settled (Dec 2026):* the mockups (02) say "secret" and an internal integration; Notion now offers personal access tokens, which act as the user and need no sharing, so they are the main path, and an internal connection is still covered by step 4. The word is "token" everywhere.
+- Then the field labelled "Paste your token": a TokenField with a **Paste** button (from the clipboard) and the eye.
 - Help line: "Starts with ntn_ or secret_. Stored encrypted on this phone and never sent anywhere except Notion."
 - Escape link: "No Notion? Use the app without it" goes to *Choose a look* in local mode.
-- **Connect** stays disabled until the field isn't empty. On tap, validate the secret with a cheap API call. Show a short checking state on the button, and show errors inline under the field in `inkHigh` (wording to be decided). On success, go to step 2.
+- **Connect** stays disabled until the field isn't empty. On tap, validate the token with a cheap API call. Show a short checking state on the button, and show errors inline under the field in `inkHigh` (wording to be decided). On success, go to step 2.
 
 **Pick your tasks (step 2 of 3)**
-- RadioRows listing **every database the integration can access**: the name in Kalam 20, with the parent page in mono ("in Home").
-- "Missing one? Connect it in Notion, then refresh." plus a **Refresh** button that searches again.
+- Intro: "Databases this token can see. Choose the one that holds your to-dos."
+- RadioRows listing **every database the token can access**: the name in Kalam 20, with the parent page in mono ("in Home"). With none: "This token can't see any database yet."
+- "Missing one? With a connection, add it in Notion (••• › Connections), then refresh." plus a **Refresh** button that searches again.
 - **Fields box:** a dashed box titled `FIELDS IN "<DB>"` with "N of 5 found" on the right. It has five rows: Task name, Done, Date, Priority, Project.
   - Each row shows the matched Notion property (Kalam 17) with a ▾. Tapping it opens a picker listing that database's properties of a compatible type.
   - An unmatched row shows "Not found · choose" in `inkHigh` mono.
@@ -334,10 +337,15 @@ The defaults for a new task haven't been decided; there's an open question on th
 - **Cards:** a single column of ProjectCards, 26 apart, with the page scrolling. Each card lists that project's **next open tasks** as MiniPostIts.
   - Order: by due date (soonest first; undated last), then by priority.
   - Tapping a check completes the task: it leaves the list and the card's done count goes up.
-  - Tapping the card header has no action yet (see §7).
+  - Tapping the card header opens the **ProjectSheet** (below).
 - **AddPad** (bottom right) toggles the **AddMenu**:
   - **New task** opens the NoteSheet with the ProjectPicker open (§4.3).
   - **New project** opens the NewProjectSheet.
+- **ProjectSheet** (settled Dec 2026, not drawn; asked for by the user to put away projects made by mistake or finished): the NewProjectSheet's card (342 wide, tilted −1°, tape, over the scrim and blur) with the overline "PROJECT", the name in Kalam 32/700 over the `indexRed` rule, the counts in mono `ink2` ("2 open · 5 done · Secondario", "· paused" when paused), one line in Kalam 18 `ink3`, and a row of text buttons: the action on the left, **CANCEL** on the right. The scrim, Back and Cancel close it unchanged.
+  - **Archive project**, for a Notion project with a registry row, when the registry has a Status with an archived option (§5.3): writes that option into the row's Status. The project leaves Projects, the picker and the widget's project list at once, as one archived in Notion does. The line says what happens to the open tasks, which stay in Notion: "2 open tasks stay in Notion; 1 has no date and won't show anywhere.", or "… and still show on Today and Calendar.", or with none open "It stays in Notion, archived. Set it back to active there to see it again."
+  - **Delete project**, for a project made on the phone that has no tasks: "It only exists on this phone." It goes without touching Notion.
+  - Otherwise only Cancel, and the line says why: "It has tasks. Move them to another project to delete it." (phone-only, with tasks), "Add it to the registry in Notion to archive it." (no row), "To archive it, give the registry's status an Archived option in Notion.", or "To archive it, set up a project registry with a status: Settings › Change database or fields."
+  - The app never removes an option from the Project select and never adds rows to the registry. Renaming and reordering projects stay in Notion; an archived project comes back by setting its status there.
 - **NewProjectSheet:**
   - The name is required.
   - Send creates the project (§5) and adds an empty card at the end of the list ("Nothing left here."). Ask before building reordering.
@@ -348,8 +356,8 @@ The defaults for a new task haven't been decided; there's an open question on th
 Settings is a sub-page: a back arrow and the "Settings" title, with no bottom nav.
 
 **Notion**
-- Field label "Integration token", then the TokenField.
-- Help text: "Create an internal integration at notion.so/my-integrations, then share your tasks database with it."
+- Field label "Notion token", then the TokenField.
+- Help text: "Create a personal access token in Notion's developer portal. With a connection, also add it to each database: ••• › Connections."
 - A status row with a filled check and "Connected to "Tasks"", then a **Save** pill.
 - Save should validate the token and then show the connected database name.
 - *In local mode this section needs a "Not connected · Connect Notion" state. It isn't designed yet (§7).*
@@ -410,9 +418,9 @@ A small post-it on the home screen showing **today's open tasks**, in two sizes.
 
 ### 5.1 Notion mode
 
-- **Auth:** the user pastes an **internal integration token**. Newer tokens start with `ntn_`; older ones with `secret_`. Store it encrypted on the device (Android Keystore). Never log it and never commit it. There's no OAuth for v1.
+- **Auth:** the user pastes a **personal access token** (or an internal connection's token). Newer tokens start with `ntn_`; older ones with `secret_`. Store it encrypted on the device (Android Keystore). Never log it and never commit it. There's no OAuth for v1.
 - **API version:** the API changed in **2025-09-03**: databases now contain *data sources*. Queries go to `/v1/data_sources/{data_source_id}/query`, and new pages use `parent: { type: "data_source_id", … }`. You get the `data_source_id` from `GET /v1/databases/{database_id}`. A newer version (`2026-03-11`) also exists. **Read the current upgrade guides at developers.notion.com before writing the client, and pin the latest `Notion-Version` header.**
-- **Database list (setup step 2):** use the search endpoint, filtered to databases / data sources the integration can access.
+- **Database list (setup step 2):** use the search endpoint, filtered to databases / data sources the token can access.
 - **Field mapping:** the user confirms it in setup step 2 and it's stored locally. The default names the app looks for:
 
   | App field | Notion property | Type |
@@ -454,7 +462,7 @@ A second database that says which group each project belongs to and whether it i
 - **Matching:** a registry row belongs to the project whose name equals its title (case-insensitive, trimmed).
 - **Group:** the row's Group option. Groups are listed in the order of the select's options. A project with no row, or with no group, goes into the **last** group; so does a project made on the phone until its row exists in Notion.
 - **Status:** read from the option's name. Archived, Archiviato or Archiviata: the project never shows (no card, no pill, not in the widget's project list); its tasks still show on Today and Calendar. Paused, In pausa or On hold: it shows after the active projects of its group, and its card says "paused". Anything else, or no Status, is active.
-- **Sync:** the registry is read with the projects (every project pull, pull to sync, `PullWorker`) and kept in the local database, so groups work offline. The app never writes to it.
+- **Sync:** the registry is read with the projects (every project pull, pull to sync, `PullWorker`) and kept in the local database, so groups work offline. The app writes to it only to archive a project from the ProjectSheet (§4.5): it sets the row's Status to the first option it reads as archived. That change waits in the push queue like a task change, a pull doesn't undo it meanwhile, and a refusal shows "Couldn't save." with Retry.
 - **Without a registry**, or in local mode, the picker and the Projects page are as drawn.
 
 ---
@@ -503,7 +511,7 @@ Ask the user before inventing any of these:
 - When a local-mode user connects Notion later: copy the local tasks into Notion, keep them separate, or ask?
 - Error, offline and syncing states, including invalid secret, no databases found, and rate limited.
 - Editing an existing task (tap on a post-it?).
-- Tapping a project card header: a project detail page? Renaming or deleting a project? Reordering cards?
+- **Settled (Dec 2026): tapping a project card header** opens the ProjectSheet (§4.5): archive a finished project in the registry, or delete one made on the phone by mistake. Renaming and reordering stay in Notion.
 - The full colour mapping for the Sage, Blush and Night palettes (Night is a dark theme).
 - Defaults for new tasks: today or no date? priority None?
 - Calendar and clock pickers: should a single tap close them (picking a day, or picking the minutes), instead of needing the "Set" button? The mockups use "Set".

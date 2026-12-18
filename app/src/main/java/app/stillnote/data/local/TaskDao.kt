@@ -60,10 +60,13 @@ abstract class TaskDao {
     @Query("SELECT * FROM tasks WHERE dirty = 1 AND failed = 0 AND NOT (trashed = 1 AND pageId IS NULL) ORDER BY created, id")
     abstract suspend fun pending(): List<TaskRow>
 
-    @Query("SELECT COUNT(*) FROM tasks WHERE dirty = 1 AND failed = 0 AND NOT (trashed = 1 AND pageId IS NULL)")
+    @Query(
+        "SELECT (SELECT COUNT(*) FROM tasks WHERE dirty = 1 AND failed = 0 AND NOT (trashed = 1 AND pageId IS NULL)) + " +
+            "(SELECT COUNT(*) FROM registry WHERE archiving = 1 AND failed = 0)"
+    )
     abstract fun observePendingCount(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM tasks WHERE failed = 1")
+    @Query("SELECT (SELECT COUNT(*) FROM tasks WHERE failed = 1) + (SELECT COUNT(*) FROM registry WHERE failed = 1)")
     abstract fun observeFailedCount(): Flow<Int>
 
     /** Records a successful push. The row stays dirty if it changed again while the push was in flight. */
@@ -78,10 +81,28 @@ abstract class TaskDao {
     abstract suspend fun markFailed(id: String, rev: Int)
 
     @Query("UPDATE tasks SET failed = 1 WHERE dirty = 1 AND NOT (trashed = 1 AND pageId IS NULL)")
-    abstract suspend fun failPending()
+    protected abstract suspend fun failPendingTasks()
+
+    @Query("UPDATE registry SET failed = 1 WHERE archiving = 1")
+    protected abstract suspend fun failPendingArchives()
+
+    @Transaction
+    open suspend fun failPending() {
+        failPendingTasks()
+        failPendingArchives()
+    }
 
     @Query("UPDATE tasks SET failed = 0 WHERE failed = 1")
-    abstract suspend fun retryFailed()
+    protected abstract suspend fun retryFailedTasks()
+
+    @Query("UPDATE registry SET failed = 0 WHERE failed = 1")
+    protected abstract suspend fun retryFailedArchives()
+
+    @Transaction
+    open suspend fun retryFailed() {
+        retryFailedTasks()
+        retryFailedArchives()
+    }
 
     // Housekeeping.
 
@@ -132,6 +153,16 @@ abstract class TaskDao {
         putProject(ProjectRow(name, position = (existing.maxOfOrNull { it.position } ?: -1) + 1, local = true))
     }
 
+    @Query("SELECT COUNT(*) FROM tasks WHERE project = :name AND trashed = 0")
+    protected abstract suspend fun taskCount(name: String): Int
+
+    /** Deletes a project made on this phone, unless it has tasks or reached Notion meanwhile. */
+    @Transaction
+    open suspend fun deleteLocalProject(name: String) {
+        if (projects().none { it.name == name && it.local } || taskCount(name) > 0) return
+        deleteProject(name)
+    }
+
     /**
      * Makes the list match Notion's [names], in Notion's order. A project made here stays,
      * after Notion's, until Notion has an option of that name.
@@ -154,6 +185,22 @@ abstract class TaskDao {
     @Query("SELECT * FROM registry")
     abstract fun observeRegistry(): Flow<List<RegistryRow>>
 
+    @Query("SELECT * FROM registry")
+    protected abstract suspend fun registryRows(): List<RegistryRow>
+
+    /** Archives the project with lowercase name [key] here, and queues the change for Notion. */
+    @Query("UPDATE registry SET state = 'Archived', archiving = 1, failed = 0 WHERE key = :key AND pageId IS NOT NULL AND archiveAs IS NOT NULL")
+    abstract suspend fun archive(key: String)
+
+    @Query("SELECT * FROM registry WHERE archiving = 1 AND failed = 0")
+    abstract suspend fun pendingArchives(): List<RegistryRow>
+
+    @Query("UPDATE registry SET archiving = 0, failed = 0 WHERE key = :key")
+    abstract suspend fun markArchived(key: String)
+
+    @Query("UPDATE registry SET failed = 1 WHERE key = :key")
+    abstract suspend fun markArchiveFailed(key: String)
+
     @Query("DELETE FROM project_groups")
     protected abstract suspend fun deleteProjectGroups()
 
@@ -173,13 +220,21 @@ abstract class TaskDao {
         deleteRegistryRows()
     }
 
-    /** Replaces the registry's copy with [groups], in order, and [rows]. */
+    /**
+     * Replaces the registry's copy with [groups], in order, and [rows]. A row archived here and
+     * not yet written to Notion stays archived, unless Notion no longer has it.
+     */
     @Transaction
     open suspend fun applyRegistry(groups: List<String>, rows: List<RegistryRow>) {
+        val waiting = registryRows().filter { it.archiving }.associateBy { it.key }
         clearRegistry()
         putProjectGroups(groups.mapIndexed { index, name -> ProjectGroupRow(name, index) })
         // Two rows for one name: the first one Notion returned wins.
-        putRegistryRows(rows.distinctBy { it.key })
+        putRegistryRows(
+            rows.distinctBy { it.key }.map { row ->
+                waiting[row.key]?.let { row.copy(state = it.state, archiving = true, failed = it.failed) } ?: row
+            }
+        )
     }
 
     // Pulling from Notion.

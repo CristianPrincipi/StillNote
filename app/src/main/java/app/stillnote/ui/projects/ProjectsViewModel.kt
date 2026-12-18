@@ -51,4 +51,12 @@ class ProjectsViewModel(private val tasks: TaskRepository, private val clock: Ap
     fun create(name: String) {
         viewModelScope.launch { tasks.createProject(name) }
     }
+
+    fun archive(name: String) {
+        viewModelScope.launch { tasks.archiveProject(name) }
+    }
+
+    fun delete(name: String) {
+        viewModelScope.launch { tasks.deleteProject(name) }
+    }
 }

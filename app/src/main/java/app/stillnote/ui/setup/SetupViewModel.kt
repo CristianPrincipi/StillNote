@@ -69,7 +69,7 @@ class SetupViewModel(
     var finished by mutableStateOf(false)
         private set
 
-    // Step 1: the secret. It is held here only while the step is open, and never logged.
+    // Step 1: the token. It is held here only while the step is open, and never logged.
     var token by mutableStateOf("")
         private set
     var tokenVisible by mutableStateOf(false)
@@ -152,7 +152,7 @@ class SetupViewModel(
 
     private var reading: Job? = null
 
-    /** Opens the two Notion steps on their own, with the saved secret already in the field. */
+    /** Opens the two Notion steps on their own, with the saved token already in the field. */
     fun startFromSettings() {
         fromSettings = true
         finished = false
@@ -188,7 +188,7 @@ class SetupViewModel(
         tokenVisible = !tokenVisible
     }
 
-    /** Checks the secret with Notion; on success moves to the database step. */
+    /** Checks the token with Notion; on success moves to the database step. */
     fun connect() {
         if (token.isEmpty() || checking) return
         checking = true
@@ -372,7 +372,7 @@ class SetupViewModel(
     }
 
     private fun NotionException.explain(): String = when (kind) {
-        NotionException.Kind.Unauthorized -> "Notion didn't accept this secret. Check that you copied all of it."
+        NotionException.Kind.Unauthorized -> "Notion didn't accept this token. Check that you copied all of it."
         NotionException.Kind.Network -> "Couldn't reach Notion. Check your connection and try again."
         else -> "Notion couldn't answer just now. Try again in a moment."
     }

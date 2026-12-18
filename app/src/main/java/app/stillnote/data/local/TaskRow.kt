@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import app.stillnote.data.Priority
+import app.stillnote.data.RegistryRowView
 import app.stillnote.data.Task
 import java.time.LocalDate
 import java.time.LocalTime
@@ -83,4 +84,14 @@ data class RegistryRow(
     val groupName: String?,
     /** A [app.stillnote.data.ProjectState] name. */
     val state: String,
-)
+    /** The row's Notion page; null in a copy made before version 5 kept it, until the next pull. */
+    override val pageId: String? = null,
+    /** The status option that archives it, or null if the registry's status has none. */
+    override val archiveAs: String? = null,
+    /** Archived here and not yet written to Notion. A pull leaves such a row alone. */
+    @ColumnInfo(defaultValue = "0")
+    val archiving: Boolean = false,
+    /** Notion refused the archive; it waits for a retry, like a refused task change. */
+    @ColumnInfo(defaultValue = "0")
+    val failed: Boolean = false,
+) : RegistryRowView

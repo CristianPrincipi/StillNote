@@ -52,6 +52,11 @@ def on_screen(text, seconds=10):
     return wait_for(lambda: any(text in label for label in labels()), seconds)
 
 
+def tap_label(start):
+    """Taps the thing whose label starts with [start], such as a project card's header."""
+    tap(next((label for label in labels() if label.startswith(start)), start))
+
+
 def clear_field():
     adb("shell", "input", "keyevent", "123")  # move to the end
     adb("shell", "input", "keyevent", *["67"] * 60)  # then delete backwards
@@ -98,20 +103,20 @@ def first_run_against_the_mockups():
         expect(on_screen("Your tasks, on little notes."), "a fresh install opens on Welcome")
         compared("01-welcome")
         tap("Connect Notion")
-        expect(on_screen("Get your secret"), "Connect Notion leads to step 1")
+        expect(on_screen("Get your token"), "Connect Notion leads to step 1")
         compared("02-setup-connect-notion")
-        tap("Paste your secret", nth=1)
-        type_text("bad-secret")
+        tap("Paste your token", nth=1)
+        type_text("bad-token")
         back()
         tap("Connect")
-        expect(on_screen("Notion didn't accept this secret"), "a bad secret is refused under the field")
-        shot("m2-setup-secret-refused")
-        tap("Paste your secret", nth=1)
+        expect(on_screen("Notion didn't accept this token"), "a bad token is refused under the field")
+        shot("m2-setup-token-refused")
+        tap("Paste your token", nth=1)
         clear_field()
         type_text(TOKEN)
         back()
         tap("Connect")
-        expect(on_screen("Pick your tasks"), "a good secret leads to step 2")
+        expect(on_screen("Pick your tasks"), "a good token leads to step 2")
         expect(on_screen("5 of 5 found"), "Tasks is preselected with all five fields matched")
         expect({"in Home", "in Books", "in Work"} <= set(labels()), "each database shows the page it sits in")
         compared("03-setup-pick-database")
@@ -199,7 +204,7 @@ def without_notion_then_connected():
         shot("m2-settings-not-connected")
         tap("Connect")
         expect(on_screen("STEP 1 OF 2"), "Connect opens the two Notion steps")
-        tap("Paste your secret", nth=1)
+        tap("Paste your token", nth=1)
         type_text(TOKEN)
         back()
         tap("Connect")
@@ -383,7 +388,7 @@ def without_notion_then_connected():
 
         print("Disconnecting")
         tap("Settings")
-        tap("Integration token", nth=1)
+        tap("Notion token", nth=1)
         clear_field()
         back()
         tap("Save")
@@ -410,11 +415,17 @@ def project_groups():
     def task(title):
         return next((t for t in notion.tasks() if t["title"] == title), None)
 
+    def registry_state(name):
+        for page in notion.pages.values():
+            properties = page["properties"]
+            if page["parent"]["data_source_id"] == "ds-progetti" and "".join(t["plain_text"] for t in properties["Name"]["title"]) == name:
+                return (properties["Stato"]["select"] or {}).get("name")
+
     try:
         print("Project groups")
         fresh_install()
         tap("Connect Notion")
-        tap("Paste your secret", nth=1)
+        tap("Paste your token", nth=1)
         type_text(TOKEN)
         back()
         tap("Connect")
@@ -459,6 +470,26 @@ def project_groups():
         expect(on_screen("Back to the groups") and on_screen("David"), "New task from Projects opens on the first card's group")
         shot("m6-e2e-new-task-from-projects")
         close_sheet()
+
+        tap_label("Open David.")
+        expect(on_screen("ARCHIVE PROJECT"), "a Notion project in the registry can be archived")
+        expect(on_screen("1 open task stays in Notion; it has no date"), "and the sheet warns about its undated task")
+        shot("m6-e2e-project-sheet-archive")
+        tap("ARCHIVE PROJECT")
+        expect(wait_for(lambda: not any(l.startswith("Open David.") for l in labels()), 5), "an archived project leaves Projects at once")
+        expect(
+            wait_for(lambda: registry_state("David") == "Archiviato"),
+            "and its registry row says Archiviato in Notion",
+        )
+        tap("Add a task or project")
+        tap("New project")
+        type_text("Ggggg")
+        tap("Create project")
+        tap_label("Open Ggggg.")
+        expect(on_screen("DELETE PROJECT") and on_screen("It only exists on this phone."), "a project made on the phone by mistake can be deleted")
+        shot("m6-e2e-project-sheet-delete")
+        tap("DELETE PROJECT")
+        expect(wait_for(lambda: not any(l.startswith("Open Ggggg.") for l in labels()), 5), "and it is gone")
 
         tap("TASKS")
         tap("Settings")

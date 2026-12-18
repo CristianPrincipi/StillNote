@@ -43,7 +43,7 @@ import app.stillnote.ui.theme.StillColors
 import app.stillnote.ui.theme.monoStyle
 
 /**
- * The box the Notion secret is typed or pasted into: masked, with an eye to show it.
+ * The box the Notion token is typed or pasted into: masked, with an eye to show it.
  * With [onPaste], it also has a "PASTE" button, as in setup.
  */
 @Composable
@@ -98,7 +98,7 @@ fun TokenField(
             }
             TapTarget(
                 onClick = onToggleVisible,
-                description = if (visible) "Hide secret" else "Show secret",
+                description = if (visible) "Hide token" else "Show token",
                 modifier = Modifier
                     .offset(x = if (onPaste == null) (-0.4).dp else 0.dp)
                     .size(if (onPaste == null) TapSize else 44.dp, TapSize),

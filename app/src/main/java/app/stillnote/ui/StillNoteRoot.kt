@@ -33,6 +33,7 @@ import app.stillnote.ui.components.Tab
 import app.stillnote.ui.newtask.NewTaskViewModel
 import app.stillnote.ui.newtask.NoteSheetOverlay
 import app.stillnote.ui.projects.NewProjectSheet
+import app.stillnote.ui.projects.ProjectSheet
 import app.stillnote.ui.projects.ProjectsScreen
 import app.stillnote.ui.projects.ProjectsViewModel
 import app.stillnote.ui.settings.SettingsScreen
@@ -99,7 +100,8 @@ private fun MainScreens(settings: SettingsViewModel, setup: SetupViewModel, laun
     var connecting by rememberSaveable { mutableStateOf(false) }
     var addMenuOpen by rememberSaveable { mutableStateOf(false) }
     var newProjectOpen by rememberSaveable { mutableStateOf(false) }
-    val sheetOpen = draft != null || newProjectOpen
+    var openProject by rememberSaveable { mutableStateOf<String?>(null) }
+    val sheetOpen = draft != null || newProjectOpen || openProject != null
 
     // A widget's header and "+N more" open Today, or Projects from a project's widget. Its "+" opens
     // the note, on the widget's project if it has one, and a row opens its task in the note to change
@@ -111,6 +113,7 @@ private fun MainScreens(settings: SettingsViewModel, setup: SetupViewModel, laun
         settingsOpen = false
         addMenuOpen = false
         newProjectOpen = false
+        openProject = null
         when (asked) {
             LaunchRequest.Today, LaunchRequest.Projects -> Unit
             is LaunchRequest.NewTask -> if (newTask.draft.value == null) newTask.open(asked.project)
@@ -124,6 +127,7 @@ private fun MainScreens(settings: SettingsViewModel, setup: SetupViewModel, laun
             draft?.dialog != null -> newTask.closeDialog()
             draft != null -> newTask.dismiss()
             newProjectOpen -> newProjectOpen = false
+            openProject != null -> openProject = null
             addMenuOpen -> addMenuOpen = false
             settingsOpen -> settingsOpen = false
             else -> tab = Tab.Tasks
@@ -169,6 +173,7 @@ private fun MainScreens(settings: SettingsViewModel, setup: SetupViewModel, laun
                                 newProjectOpen = true
                             },
                             onEditTask = { newTask.openToEdit(it) },
+                            onOpenProject = { openProject = it.name },
                         )
                     }
                 }
@@ -190,5 +195,26 @@ private fun MainScreens(settings: SettingsViewModel, setup: SetupViewModel, laun
             },
             onDismiss = { newProjectOpen = false },
         )
+    }
+    openProject?.let { name ->
+        // The sheet follows the card: once the project is archived or deleted, it closes.
+        val shown by projects.state.collectAsStateWithLifecycle()
+        val project = shown.projects.firstOrNull { it.name == name }
+        if (project == null) {
+            if (shown.loaded) LaunchedEffect(Unit) { openProject = null }
+        } else {
+            ProjectSheet(
+                project = project,
+                onArchive = {
+                    projects.archive(name)
+                    openProject = null
+                },
+                onDelete = {
+                    projects.delete(name)
+                    openProject = null
+                },
+                onDismiss = { openProject = null },
+            )
+        }
     }
 }

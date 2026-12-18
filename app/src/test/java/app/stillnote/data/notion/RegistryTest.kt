@@ -39,14 +39,26 @@ class RegistryTest {
             }"""
             )
         )
-        assertEquals(RegistryEntry("Side-Hustle", "Primario", ProjectState.Paused), entry)
+        assertEquals(RegistryEntry("Side-Hustle", "Primario", ProjectState.Paused, pageId = "p"), entry)
     }
 
     @Test
     fun `takes a row with no group or status as active and ungrouped, and skips one with no name`() {
         val bare = registry.toEntry(page("""{"title": {"type": "title", "title": [{"plain_text": "Atlas"}]}, "grp": {"type": "select", "select": null}}"""))
-        assertEquals(RegistryEntry("Atlas", null, ProjectState.Active), bare)
+        assertEquals(RegistryEntry("Atlas", null, ProjectState.Active, pageId = "p"), bare)
         assertNull(registry.toEntry(page("""{"title": {"type": "title", "title": []}}""")))
+    }
+
+    @Test
+    fun `archives with the status's first archived option, and can't without one`() {
+        assertEquals("Archiviato", registry.archivedOption(schema))
+        val noArchive = schema.copy(properties = schema.properties.map { if (it.id == "st") it.copy(options = listOf("Attivo", "In pausa")) else it })
+        assertNull(registry.archivedOption(noArchive))
+        assertNull(registry.copy(status = null).archivedOption(schema))
+        assertEquals(
+            Json.parseToJsonElement("""{"st": {"select": {"name": "Archiviato"}}}"""),
+            registry.archiveProperties("Archiviato"),
+        )
     }
 
     @Test
