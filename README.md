@@ -180,10 +180,12 @@ On first launch, *Use without Notion* keeps every task on the phone. You can con
 
 ### Connect Notion
 
-1. **Create a Notion token.** In Notion's developer portal, create a personal access token (Notion's
-   current name for an internal integration token). It starts with `ntn_` (older ones with
-   `secret_`), and Notion shows it only once, so copy it. The connection needs permission to read,
-   update and insert content.
+1. **Create a Notion token.** Open [Personal access tokens](https://www.notion.so/developers/tokens)
+   in Notion's developer portal, choose *New token*, give it the *Notion API* capability and create
+   it. It starts with `ntn_`, and Notion shows it only once, so copy it. A personal access token
+   acts as you and sees what you see. On Business and Enterprise plans a workspace owner may first
+   have to allow them (*Settings → Connections*). An internal connection's token works too (older
+   ones start with `secret_`); it needs permission to read, update and insert content.
 
 2. **Create the database**, or use one you have. StillNote needs a title, a checkbox and a date;
    a priority and a project are optional:
@@ -200,14 +202,15 @@ On first launch, *Use without Notion* keeps every task on the phone. You can con
    What it reads and writes, and an example database, are in
    [`docs/notion-setup.md`](docs/notion-setup.md).
 
-3. **Connect the token to the database.** In Notion, open the database → `•••` → *Connections*, and
-   add your connection. A valid token cannot see a database until you do this.
+3. **Only with an internal connection: add it to the database.** In Notion, open the database →
+   `•••` → *Connections*, and add your connection. It cannot see a database until you do this. A
+   personal access token needs no such step.
 
 4. **Optional: a project registry.** To split projects into groups, make a second database with a
    title holding the project's name (the same as its option in the project select), a *Select* for
    the group, and optionally a *Select* for the status (`Active`, `Paused`, `Archived`, or `Attivo`,
-   `In pausa`, `Archiviato`). Connect it too; setup picks it in its *Project groups* box. See
-   [`docs/notion-setup.md`](docs/notion-setup.md#project-groups).
+   `In pausa`, `Archiviato`). With a connection, add it to that database too. Setup picks it in its
+   *Project groups* box. See [`docs/notion-setup.md`](docs/notion-setup.md#project-groups).
 
 5. **Paste the token in the app.** Choose *Connect Notion* on first launch, or *Settings → Connect*.
    StillNote checks the token, lists the databases it can see, and shows which property it picked
@@ -240,8 +243,8 @@ expect and the launch extras they use, such as `--ez demo true` for the sample t
 
 | What you see | What Notion answered | Fix |
 | --- | --- | --- |
-| "Notion didn't accept this secret." or "Notion rejected this token" | `401` | The token is mistyped, incomplete or revoked. Create a new one and paste it in *Settings*. |
-| "Nothing is shared with it yet." in the database list | – | The database is not shared with the connection. Open it in Notion → `•••` → *Connections*, then refresh the list. |
+| "Notion didn't accept this token." or "Notion rejected this token" | `401` | The token is mistyped, incomplete or revoked. Create a new one and paste it in *Settings*. |
+| "This token can't see any database yet." in the database list | – | With an internal connection, the database isn't added to it: open it in Notion → `•••` → *Connections*, then refresh the list. With a personal access token, your account can't open it. |
 | "Not found · choose" next to a field | – | The app couldn't guess that property. Tap it and pick one, or add a property of that type in Notion. |
 | "This database has no project field." | – | Add a *Select* property named `Project` in Notion, then pick it in *Settings → Change database or fields*. |
 | "Couldn't save." with *Retry* | `400`, `403` or `404` | Notion refused a change: a mapped property was deleted or retyped, or the connection lost access to the database. Fix it in Notion or in *Settings → Change database or fields*, then *Retry*. |

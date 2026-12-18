@@ -137,5 +137,6 @@ point.
 4. Optionally add a **Select** property `Priority` with the options above, and a **Select**
    property `Project` with a `Task` option and one option per project.
 
-Then share the database with your Notion connection and connect the app, as described in the
-[README](../README.md#connect-notion).
+Then connect the app with a Notion token, as described in the
+[README](../README.md#connect-notion). With an internal connection rather than a personal access
+token, also add the connection to the database (`•••` → *Connections*).
