@@ -329,6 +329,7 @@ def groups():
     shot("m6-projects-groups")
     tap("Add a task or project")
     tap("New task")
+    wait_for_label("What needs doing?")
     tap("What needs doing?")
     type_text("Send the slides to Marco")
     back()  # hides the keyboard

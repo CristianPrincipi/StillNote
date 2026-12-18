@@ -22,9 +22,9 @@ as described under [Setup](#setup).
 
 ## Screenshots
 
-| Today | New task | Calendar | Projects | Night | Widget |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/images/today.png" alt="Today: four tasks on post-its coloured by priority, and two done" width="140"> | <img src="docs/images/new-task.png" alt="A new task on a post-it, with steppers for the day, the time and the reminder" width="140"> | <img src="docs/images/calendar.png" alt="Calendar: a month with each day's tasks as small squares, and one day's list" width="140"> | <img src="docs/images/projects.png" alt="Projects: an index card per project, with its open tasks" width="140"> | <img src="docs/images/night.png" alt="Today in the Night palette: a dark page with the same post-its" width="140"> | <img src="docs/images/widgets.png" alt="Home screen with the Today widget at 4×2 and at 2×2, and a Project widget for Work" width="140"> |
+| Today | New task | Calendar | Projects | Project groups | Night | Widget |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/images/today.png" alt="Today: four tasks on post-its coloured by priority, and two done" width="140"> | <img src="docs/images/new-task.png" alt="A new task on a post-it, with steppers for the day, the time and the reminder" width="140"> | <img src="docs/images/calendar.png" alt="Calendar: a month with each day's tasks as small squares, and one day's list" width="140"> | <img src="docs/images/projects.png" alt="Projects split into groups: an index card per project, with its open tasks, under the Primary heading" width="140"> | <img src="docs/images/project-picker.png" alt="The project picker's first step on a new task: one big pill per group, Primary and Secondary, and No project" width="140"> | <img src="docs/images/night.png" alt="Today in the Night palette: a dark page with the same post-its" width="140"> | <img src="docs/images/widgets.png" alt="Home screen with the Today widget at 4×2 and at 2×2, and a Project widget for Work" width="140"> |
 
 ## Features
 
