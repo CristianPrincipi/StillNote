@@ -342,6 +342,17 @@ def groups():
     tap(next(label for label, _ in nodes() if label.startswith("Open Personal.")))
     shot("m6-project-sheet")  # no mockup: the sheet came after the design
     back()
+    tap("Add a task or project")
+    tap("New project")
+    type_text("Moving house")
+    tap("Create project")
+    adb("shell", "input", "swipe", "390", "1500", "390", "300", "600")
+    adb("shell", "input", "swipe", "390", "1500", "390", "300", "600")
+    tap(next(label for label, _ in nodes() if label.startswith("Open Moving house.")))
+    shot("m6-project-sheet-delete")
+    back()
+    adb("shell", "input", "swipe", "390", "300", "390", "1500", "300")
+    adb("shell", "input", "swipe", "390", "300", "390", "1500", "300")
     adb("shell", "input", "swipe", "390", "1500", "390", "300", "600")
     shot("m6-projects-groups-end")
     for name, mockup in (("m6-projects-groups", "10-projects"), ("m6-new-task-project-group", "12-new-task-project")):
