@@ -43,8 +43,49 @@ object Reminder {
     const val DEFAULT = 10
 }
 
-/** A project and what its card shows: the tasks still open, and how many are done. */
-data class Project(val name: String, val open: List<Task>, val done: Int)
+/**
+ * A project and what its card shows: the tasks still open, and how many are done. With a
+ * project registry, [group] is its group and [paused] says it is on hold; otherwise null and false.
+ */
+data class Project(
+    val name: String,
+    val open: List<Task>,
+    val done: Int,
+    val group: String? = null,
+    val paused: Boolean = false,
+)
+
+/** A project's status in the registry, read from the option's name (DESIGN.md §5.3). */
+enum class ProjectState {
+    Active,
+    Paused,
+    Archived,
+    ;
+
+    companion object {
+        private val ARCHIVED = setOf("archived", "archiviato", "archiviata")
+        private val PAUSED = setOf("paused", "in pausa", "on hold")
+
+        /** Anything the app doesn't recognise, or no status at all, is active. */
+        fun of(option: String?): ProjectState = when (option?.trim()?.lowercase()) {
+            in ARCHIVED -> Archived
+            in PAUSED -> Paused
+            else -> Active
+        }
+    }
+}
+
+/**
+ * The registry's groups in order, and the group of each project it knows, by lowercase name.
+ * [names] is empty when there is no registry, which keeps the one-step picker.
+ */
+data class ProjectGroups(val names: List<String> = emptyList(), val byProject: Map<String, String> = emptyMap()) {
+    val enabled: Boolean get() = names.isNotEmpty()
+
+    /** The group [project] goes in: its own, or the last one for a project the registry doesn't place. */
+    fun of(project: String): String? =
+        byProject[project.trim().lowercase()]?.takeIf { it in names } ?: names.lastOrNull()
+}
 
 /**
  * What the connected database can hold. Without Notion, everything is on.

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -158,13 +159,45 @@ private fun ProjectCards(
     ) {
         // No keys on purpose: with them the list holds on to the card it was showing, and when
         // Notion's projects arrive above a phone-made one it ends up scrolled to the bottom.
+        // A group's overline goes in the item of its first card, so that items and projects stay
+        // one to one, and so that it can sit nearer its card than the cards sit to each other.
         itemsIndexed(projects) { index, project ->
-            ProjectCard(project, projectCardTilt(index), onComplete, onEdit)
+            val group = project.group?.takeIf { it != projects.getOrNull(index - 1)?.group }
+            if (group == null) {
+                ProjectCard(project, projectCardTilt(index), onComplete, onEdit)
+            } else {
+                Column {
+                    GroupHeading(group)
+                    ProjectCard(project, projectCardTilt(index), onComplete, onEdit, Modifier.padding(top = 14.dp))
+                }
+            }
         }
     }
 }
 
 private fun count(n: Int, noun: String) = if (n == 1) "1 $noun" else "$n ${noun}s"
+
+/** A project group's name over its cards, with a rule running to the right ("PRIMARIO ────"). */
+@Composable
+private fun GroupHeading(name: String) {
+    val ink = LocalInk.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp)
+            .semantics(mergeDescendants = true) { heading() },
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Overline(name, size = 12f, weight = FontWeight.Normal)
+        Box(
+            Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(ink.rule),
+        )
+    }
+}
 
 @Composable
 private fun Hint(text: String) {
@@ -200,7 +233,7 @@ private fun ProjectCard(project: Project, tilt: Float, onComplete: (Task) -> Uni
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 HandText(project.name, 25f, Modifier.weight(1f).alignByBaseline(), weight = FontWeight.Bold, lineHeight = 1.3f, maxLines = 1)
-                MonoText("${project.open.size} open · ${project.done} done", 11.5f, Modifier.alignByBaseline(), letterSpacing = 0.04.em)
+                MonoText("${project.open.size} open · ${project.done} done${if (project.paused) " · paused" else ""}", 11.5f, Modifier.alignByBaseline(), letterSpacing = 0.04.em)
             }
             if (project.open.isEmpty()) {
                 HandText("Nothing left here.", 18f, Modifier.padding(start = 18.dp, top = 16.dp, end = 18.dp, bottom = 18.dp), color = StillColors.ink3, lineHeight = 1.3f)

@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import app.stillnote.data.AppClock
 import app.stillnote.data.Features
 import app.stillnote.data.Priority
+import app.stillnote.data.Project
+import app.stillnote.data.ProjectGroups
 import app.stillnote.data.Reminder
 import app.stillnote.data.ReminderSettings
 import app.stillnote.data.Task
@@ -29,6 +31,27 @@ import java.time.LocalTime
 import java.time.YearMonth
 
 enum class Picker { When, Priority, Project }
+
+/**
+ * Which step of the two-step project picker shows (DESIGN.md §3 ProjectPicker). [Auto] follows
+ * the chosen project: its group, or the groups when there is none.
+ */
+sealed interface ProjectStep {
+    data object Auto : ProjectStep
+
+    /** Step 1, asked for with ‹. */
+    data object Groups : ProjectStep
+
+    /** Step 2 on [name], picked in step 1. */
+    data class Group(val name: String) : ProjectStep
+
+    /** The group whose projects show, or null for step 1. */
+    fun shownGroup(project: String?, groups: ProjectGroups): String? = when (this) {
+        Auto -> project?.let(groups::of)
+        Groups -> null
+        is Group -> name.takeIf { it in groups.names }
+    }
+}
 
 /** The cards that open over the note from the When picker's day and time. */
 enum class WhenDialog { Calendar, Clock }
@@ -56,6 +79,8 @@ data class NewTaskDraft(
     /** The task's own reminder, or null for the default in Settings. */
     val reminder: Int? = null,
     val picker: Picker? = null,
+    /** Where the project picker is, when there are project groups. */
+    val projectStep: ProjectStep = ProjectStep.Auto,
     /** The calendar or clock lying over the note, if one is open. */
     val dialog: WhenDialog? = null,
 ) {
@@ -81,10 +106,15 @@ class NewTaskViewModel(
     private val _draft = MutableStateFlow<NewTaskDraft?>(null)
     val draft: StateFlow<NewTaskDraft?> = _draft.asStateFlow()
 
-    /** The projects a task can be filed under, in card order. */
-    val projects: StateFlow<List<String>> = tasks.observeProjects()
-        .map { all -> all.map { it.name } }
+    /** The projects a task can be filed under, in card order, each with its group if there are groups. */
+    val projects: StateFlow<List<Project>> = tasks.observeProjects()
+        .map { all -> all.map { it.copy(open = emptyList()) } }
+        .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** The project registry's groups; with none, the picker has one step. */
+    val projectGroups: StateFlow<ProjectGroups> =
+        tasks.observeProjectGroups().stateIn(viewModelScope, SharingStarted.Eagerly, ProjectGroups())
 
     val features: StateFlow<Features> = tasks.features.stateIn(viewModelScope, SharingStarted.Eagerly, Features())
 
@@ -169,7 +199,8 @@ class NewTaskViewModel(
         when {
             this.picker == picker -> copy(picker = null)
             picker == Picker.When -> copy(picker = picker, date = date ?: today)
-            else -> copy(picker = picker)
+            // The project picker always opens on the chosen project's group.
+            else -> copy(picker = picker, projectStep = ProjectStep.Auto)
         }
     }
 
@@ -224,6 +255,9 @@ class NewTaskViewModel(
 
     /** [project] is null for "No project". */
     fun setProject(project: String?) = edit { copy(projectPicked = true, project = project) }
+
+    /** Shows the projects of [group] in the project picker, or the groups again for null. */
+    fun showGroup(group: String?) = edit { copy(projectStep = group?.let(ProjectStep::Group) ?: ProjectStep.Groups) }
 
     /** Creates the task, or saves the changes to it, and closes the note. Does nothing while the title is blank. */
     fun save() {

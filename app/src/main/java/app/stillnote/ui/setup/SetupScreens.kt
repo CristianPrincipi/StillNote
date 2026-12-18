@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.stillnote.data.HandFont
 import app.stillnote.data.Palette
 import app.stillnote.data.notion.Field
+import app.stillnote.data.notion.Registry
 import app.stillnote.ui.components.BackLink
 import app.stillnote.ui.components.HandCircle
 import app.stillnote.ui.components.HandText
@@ -113,6 +114,7 @@ fun SetupFlow(viewModel: SetupViewModel, onDone: () -> Unit, modifier: Modifier 
             SetupStep.Look -> ChooseLookScreen(viewModel)
         }
         viewModel.picking?.let { FieldPickerSheet(it, viewModel) }
+        viewModel.pickingRegistry?.let { RegistryPickerSheet(it, viewModel) }
     }
 }
 
@@ -383,6 +385,101 @@ private fun PickDatabaseScreen(viewModel: SetupViewModel) {
             LabelButton("Refresh", viewModel::refresh, Modifier.padding(start = 8.dp, end = 4.dp), leading = StillIcons.Refresh)
         }
         viewModel.selected?.let { FieldsBox(viewModel, it.name) }
+        if (viewModel.schema != null && viewModel.projectMatched) ProjectGroupsBox(viewModel)
+    }
+}
+
+/** The dashed outline of the Fields box and the Project groups box. */
+@Composable
+private fun Modifier.dashedBox(): Modifier {
+    val outline = LocalInk.current.outlineDashed
+    return this
+        .fillMaxWidth()
+        .drawBehind {
+            val stroke = 1.2.dp.toPx()
+            drawRoundRect(
+                color = outline,
+                topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
+                size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
+                cornerRadius = CornerRadius(2.dp.toPx()),
+                style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(stroke * 3, stroke * 2))),
+            )
+        }
+        // The mockup's 14, 12, 6 and 6 of padding, inside the 1.2 dp border.
+        .padding(start = 15.2.dp, top = 13.2.dp, end = 7.2.dp, bottom = 7.2.dp)
+}
+
+/** One row of a dashed box: a mono label on the left, and on the right what it is set to, with a ▾. */
+@Composable
+private fun BoxRow(label: String, value: String?, missing: String, description: String, onPick: () -> Unit, dim: Boolean = false) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(40.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MonoText(label, 11.5f, letterSpacing = 0.04.em)
+        // 40 tall in the mockup; the touch target overflows the row to 48.
+        TapTarget(onPick, description, Modifier.requiredHeight(TapSize).padding(horizontal = 8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                when {
+                    value == null -> MonoText(missing, 11.5f, color = LocalInk.current.alert)
+                    dim -> HandText(value, 17f, color = LocalInk.current.ink3, maxLines = 1)
+                    else -> HandText(value, 17f, maxLines = 1)
+                }
+                InkIcon(StillIcons.ChevronDown, 14.dp, tint = if (value == null) LocalInk.current.alert else LocalInk.current.ink, strokeWidth = 2f)
+            }
+        }
+    }
+}
+
+/**
+ * The optional registry that splits the projects into groups (DESIGN.md §4.1 and §5.3), in the
+ * Fields box's style. Not in the mockups.
+ */
+@Composable
+private fun ProjectGroupsBox(viewModel: SetupViewModel) {
+    val registry = viewModel.registry
+    val schema = viewModel.registrySchema
+    Column(Modifier.dashedBox()) {
+        Overline("Project groups · optional", Modifier.padding(end = 8.dp, bottom = 4.dp))
+        BoxRow(
+            label = RegistryRowKind.Registry.label,
+            value = registry?.name ?: "Don't use",
+            missing = "",
+            description = "Registry: ${registry?.name ?: "none"}, change",
+            onPick = { viewModel.pickRegistry(RegistryRowKind.Registry) },
+            dim = registry == null,
+        )
+        if (registry == null) return@Column
+        if (schema == null) {
+            MonoText("Reading its fields…", 11.5f, Modifier.padding(vertical = 12.dp))
+            return@Column
+        }
+        fun name(id: String?) = schema.properties.firstOrNull { it.id == id }?.shownName
+        BoxRow(
+            label = RegistryRowKind.Group.label,
+            value = name(viewModel.registryGroup),
+            missing = "Not found · choose",
+            description = name(viewModel.registryGroup)?.let { "Group: $it, change" } ?: "Group: not found, choose a property",
+            onPick = { viewModel.pickRegistry(RegistryRowKind.Group) },
+        )
+        BoxRow(
+            label = RegistryRowKind.Status.label,
+            value = name(viewModel.registryStatus) ?: "Don't use",
+            missing = "",
+            description = "Status: ${name(viewModel.registryStatus) ?: "none"}, change",
+            onPick = { viewModel.pickRegistry(RegistryRowKind.Status) },
+            dim = viewModel.registryStatus == null,
+        )
+        val matches = viewModel.registryMatches
+        MonoText(
+            if (matches == null) "Reading its projects…" else "Matches ${matches.first} of ${matches.second} projects by name",
+            11f,
+            Modifier.padding(top = 4.dp, end = 8.dp, bottom = 8.dp),
+            lineHeight = 1.5f,
+        )
     }
 }
 
@@ -390,23 +487,7 @@ private fun PickDatabaseScreen(viewModel: SetupViewModel) {
 @Composable
 private fun FieldsBox(viewModel: SetupViewModel, database: String) {
     val schema = viewModel.schema
-    val outline = LocalInk.current.outlineDashed
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .drawBehind {
-                val stroke = 1.2.dp.toPx()
-                drawRoundRect(
-                    color = outline,
-                    topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
-                    size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
-                    cornerRadius = CornerRadius(2.dp.toPx()),
-                    style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(stroke * 3, stroke * 2))),
-                )
-            }
-            // The mockup's 14, 12, 6 and 6 of padding, inside the 1.2 dp border.
-            .padding(start = 15.2.dp, top = 13.2.dp, end = 7.2.dp, bottom = 7.2.dp),
-    ) {
+    Column(Modifier.dashedBox()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -422,27 +503,13 @@ private fun FieldsBox(viewModel: SetupViewModel, database: String) {
         }
         Field.entries.forEach { field ->
             val property = schema.properties.firstOrNull { it.id == viewModel.choices[field] }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(40.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MonoText(field.label, 11.5f, letterSpacing = 0.04.em)
-                val description = if (property == null) "${field.label}: not found, choose a property" else "${field.label}: ${property.shownName}, change"
-                // 40 tall in the mockup; the touch target overflows the row to 48.
-                TapTarget({ viewModel.pick(field) }, description, Modifier.requiredHeight(TapSize).padding(horizontal = 8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (property == null) {
-                            MonoText("Not found · choose", 11.5f, color = LocalInk.current.alert)
-                        } else {
-                            HandText(property.shownName, 17f, maxLines = 1)
-                        }
-                        InkIcon(StillIcons.ChevronDown, 14.dp, tint = if (property == null) LocalInk.current.alert else LocalInk.current.ink, strokeWidth = 2f)
-                    }
-                }
-            }
+            BoxRow(
+                label = field.label,
+                value = property?.shownName,
+                missing = "Not found · choose",
+                description = if (property == null) "${field.label}: not found, choose a property" else "${field.label}: ${property.shownName}, change",
+                onPick = { viewModel.pick(field) },
+            )
         }
     }
 }
@@ -458,15 +525,57 @@ private val app.stillnote.data.notion.SchemaProperty.shownName: String
 @Composable
 private fun FieldPickerSheet(field: Field, viewModel: SetupViewModel) {
     val schema = viewModel.schema ?: return
-    val candidates = field.candidates(schema)
-    val chosen = viewModel.choices[field]
+    ChoiceSheet(
+        title = field.label,
+        options = field.candidates(schema).map { it.id to it.shownName },
+        chosen = viewModel.choices[field],
+        empty = "This database has no ${field.kind} property.",
+        canSkip = !field.required,
+        onChoose = viewModel::choose,
+        onClose = viewModel::closePicker,
+    )
+}
+
+/** The same sheet for the Project groups box: the databases for Registry, the registry's selects for Group and Status. */
+@Composable
+private fun RegistryPickerSheet(row: RegistryRowKind, viewModel: SetupViewModel) {
+    val options = when (row) {
+        RegistryRowKind.Registry -> viewModel.databases.filter { it.id != viewModel.selected?.id }.map { it.id to it.name }
+        else -> viewModel.registrySchema?.let(Registry::candidates).orEmpty().map { it.id to it.shownName }
+    }
+    ChoiceSheet(
+        title = row.label,
+        options = options,
+        chosen = when (row) {
+            RegistryRowKind.Registry -> viewModel.registry?.id
+            RegistryRowKind.Group -> viewModel.registryGroup
+            RegistryRowKind.Status -> viewModel.registryStatus
+        },
+        empty = if (row == RegistryRowKind.Registry) "No other database is shared with it." else "The registry has no select property.",
+        canSkip = row != RegistryRowKind.Group,
+        onChoose = viewModel::chooseRegistry,
+        onClose = viewModel::closePicker,
+    )
+}
+
+/** [options] as RadioRows (id to name) on a sheet of card over the scrim, plus "Don't use" when [canSkip]. */
+@Composable
+private fun ChoiceSheet(
+    title: String,
+    options: List<Pair<String, String>>,
+    chosen: String?,
+    empty: String,
+    canSkip: Boolean,
+    onChoose: (String?) -> Unit,
+    onClose: () -> Unit,
+) {
     val shape = RoundedCornerShape(2.dp)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
             Modifier
                 .fillMaxSize()
                 .background(StillColors.scrim)
-                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = viewModel::closePicker)
+                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose)
                 .semantics { contentDescription = "Close without choosing" },
         )
         OnPaper {
@@ -477,21 +586,21 @@ private fun FieldPickerSheet(field: Field, viewModel: SetupViewModel) {
                     .rotate(-0.6f)
                     .paperShadow(shape, Shadows.note)
                     .background(StillColors.card, shape)
-                    .semantics { paneTitle = field.label }
+                    .semantics { paneTitle = title }
                     .padding(top = 20.dp, bottom = 10.dp),
             ) {
-                Overline(field.label, Modifier.padding(start = 14.dp, bottom = 8.dp))
-                if (candidates.isEmpty()) {
-                    HandText("This database has no ${field.kind} property.", 18f, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), color = StillColors.ink3)
+                Overline(title, Modifier.padding(start = 14.dp, bottom = 8.dp))
+                if (options.isEmpty()) {
+                    HandText(empty, 18f, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), color = StillColors.ink3)
                 }
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                    candidates.forEach { property ->
-                        RadioRow(property.id == chosen, { viewModel.choose(property.id) }, minHeight = 50.dp, dashed = true) {
-                            HandText(property.shownName, 19f, maxLines = 1)
+                    options.forEach { (id, name) ->
+                        RadioRow(id == chosen, { onChoose(id) }, minHeight = 50.dp, dashed = true) {
+                            HandText(name, 19f, maxLines = 1)
                         }
                     }
-                    if (!field.required) {
-                        RadioRow(chosen == null, { viewModel.choose(null) }, minHeight = 50.dp, dashed = true) {
+                    if (canSkip) {
+                        RadioRow(chosen == null, { onChoose(null) }, minHeight = 50.dp, dashed = true) {
                             HandText("Don't use", 19f, color = StillColors.ink3)
                         }
                     }

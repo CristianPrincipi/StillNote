@@ -187,12 +187,15 @@ class StillNoteApp : Application() {
     var demo = false
         private set
 
-    /** Swaps in the mockups' sample tasks and their fixed "today". Nothing is saved or synced. */
-    fun enterDemo() {
+    /**
+     * Swaps in the mockups' sample tasks and their fixed "today". Nothing is saved or synced.
+     * With [groups], the sample projects also come from a project registry.
+     */
+    fun enterDemo(groups: Boolean = false) {
         check(BuildConfig.DEBUG)
         demo = true
         clock = FixedDateClock(FakeData.today)
-        tasks = FakeTaskRepository()
+        tasks = FakeTaskRepository(groups)
         watchWidget()
     }
 

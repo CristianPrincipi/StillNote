@@ -1,5 +1,6 @@
 package app.stillnote.data
 
+import app.stillnote.data.local.RegistryRow
 import app.stillnote.data.local.TaskDao
 import app.stillnote.data.local.TaskRow
 import app.stillnote.data.local.toTask
@@ -75,15 +76,21 @@ class LocalTaskRepository(
     }
 
     override fun observeProjects(): Flow<List<Project>> =
-        combine(tasks.observeProjects(), tasks.observeProjectTasks()) { projects, rows ->
+        combine(tasks.observeProjects(), tasks.observeProjectTasks(), tasks.observeProjectGroups(), tasks.observeRegistry()) { projects, rows, groups, registry ->
             val byProject = rows.map(TaskRow::toTask).groupBy { it.project }
             // A task can name a project that isn't in the list yet; give it a card rather than hide it.
             val names = projects.map { it.name } + byProject.keys.filterNotNull().filter { name -> projects.none { it.name == name } }
-            names.map { name ->
+            val list = names.map { name ->
                 val (done, open) = byProject[name].orEmpty().partition { it.done }
                 Project(name, open.sortedWith(TaskOrder.project), done.size)
             }
+            groupProjects(list, groups.map { it.name }, registry)
         }
+
+    override fun observeProjectGroups(): Flow<ProjectGroups> =
+        combine(tasks.observeProjectGroups(), tasks.observeRegistry()) { groups, registry ->
+            projectGroups(groups.map { it.name }, registry)
+        }.distinctUntilChanged()
 
     override suspend fun createProject(name: String) {
         if (name.isNotBlank()) tasks.addLocalProject(name.trim())
@@ -134,4 +141,24 @@ class LocalTaskRepository(
             schedulePush()
         }
     }
+}
+
+/** The groups in [names], and each registry row's group, by lowercase project name. */
+internal fun projectGroups(names: List<String>, registry: List<RegistryRow>): ProjectGroups =
+    if (names.isEmpty()) ProjectGroups() else ProjectGroups(names, registry.mapNotNull { row -> row.groupName?.let { row.key to it } }.toMap())
+
+/**
+ * Puts [projects] in their registry groups (DESIGN.md §5.3): archived ones go, and the rest
+ * come group by group with paused ones last, otherwise keeping their order. Without groups,
+ * nothing changes.
+ */
+internal fun groupProjects(projects: List<Project>, groupNames: List<String>, registry: List<RegistryRow>): List<Project> {
+    if (groupNames.isEmpty()) return projects
+    val groups = projectGroups(groupNames, registry)
+    val states = registry.associate { it.key to (runCatching { ProjectState.valueOf(it.state) }.getOrNull() ?: ProjectState.Active) }
+    fun state(project: Project) = states[project.name.trim().lowercase()] ?: ProjectState.Active
+    return projects
+        .filter { state(it) != ProjectState.Archived }
+        .map { it.copy(group = groups.of(it.name), paused = state(it) == ProjectState.Paused) }
+        .sortedWith(compareBy<Project> { groupNames.indexOf(it.group) }.thenBy { it.paused })
 }

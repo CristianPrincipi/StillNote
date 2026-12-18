@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-/** The database the app syncs with, and how its properties map to a task. */
-data class Database(val id: String, val name: String, val mapping: PropertyMapping)
+/** The database the app syncs with, how its properties map to a task, and the optional project registry. */
+data class Database(val id: String, val name: String, val mapping: PropertyMapping, val registry: Registry? = null)
 
 /** Everything a sync needs. */
 data class Connection(val token: String, val database: Database)
@@ -32,10 +32,11 @@ class PreferencesDatabaseStore(private val context: Context) : DatabaseStore {
     private val id = stringPreferencesKey("data_source_id")
     private val name = stringPreferencesKey("data_source_name")
     private val mapping = stringPreferencesKey("property_mapping")
+    private val registry = stringPreferencesKey("project_registry")
 
     override val database: Flow<Database?> = context.notionDataStore.data.map { prefs ->
         val mapping = prefs[mapping]?.let(PropertyMapping::fromJson) ?: return@map null
-        Database(prefs[id] ?: return@map null, prefs[name].orEmpty(), mapping)
+        Database(prefs[id] ?: return@map null, prefs[name].orEmpty(), mapping, prefs[registry]?.let(Registry::fromJson))
     }
 
     override suspend fun save(database: Database?) {
@@ -46,6 +47,8 @@ class PreferencesDatabaseStore(private val context: Context) : DatabaseStore {
                 prefs[id] = database.id
                 prefs[name] = database.name
                 prefs[mapping] = database.mapping.toJson()
+                val chosen = database.registry
+                if (chosen == null) prefs.remove(registry) else prefs[registry] = chosen.toJson()
             }
         }
     }
@@ -89,13 +92,23 @@ class NotionAccount(
     /** The properties of [source], for matching them to the app's fields. */
     suspend fun schema(source: DataSource): Schema? = token()?.let { api.schema(it, source.id) }
 
+    /** The project names [source] lists as a registry, its titles; null without a token. */
+    suspend fun registryNames(source: DataSource): List<String>? {
+        val token = token() ?: return null
+        return api.query(token, source.id, null).mapNotNull { page ->
+            Registry(source.id, source.name, group = "").toEntry(page)?.name
+        }
+    }
+
     /**
-     * Points the app at [source] with [mapping]. Changing to another database drops the tasks
-     * that came from the old one; they stay in Notion.
+     * Points the app at [source] with [mapping], and at [registry] for project groups. Changing to
+     * another database drops the tasks that came from the old one; they stay in Notion. Changing
+     * the registry drops its copy until the next sync.
      */
-    suspend fun choose(source: DataSource, mapping: PropertyMapping) {
-        if (store.database.first()?.id != source.id) tasks.deleteSynced()
-        store.save(Database(source.id, source.name, mapping))
+    suspend fun choose(source: DataSource, mapping: PropertyMapping, registry: Registry? = null) {
+        val current = store.database.first()
+        if (current?.id != source.id) tasks.deleteSynced() else if (current.registry != registry) tasks.clearRegistry()
+        store.save(Database(source.id, source.name, mapping, registry))
     }
 
     /** Forgets the token and the database. Tasks that came from Notion leave the phone; they stay in Notion. */

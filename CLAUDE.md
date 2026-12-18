@@ -53,6 +53,13 @@ Widgets:
 - **Picking the project:** when the widget is placed, the launcher opens "Pick a project", setup's database step with a RadioRow per project ("6 open · 4 done") and "Place it"; Back leaves without placing it. From Android 12 holding the widget offers it again ("Save"). The choice stays on the phone, by widget id. A widget placed by the app itself (`pin_project_widget`) has none yet: it says "Pick a project." and a tap opens the picker.
 - **Project widget taps:** as on Today, but its header and "+N more" open Projects, and "+" opens the note on its project.
 
+Project groups (asked for by the user; DESIGN.md §3 ProjectPicker, §4.1, §4.5, §5.3):
+
+- **An optional project registry**, a second Notion database chosen in setup step 2's "Project groups" box (so also from Settings → "Change database or fields"): its title is the project name, a Group select and maybe a Status select. Project names still come from the Project select; a registry row matches by name, ignoring case. The user's registry is "Progetti" in Life OS (Gruppo: Primario, Secondario; Stato: Attivo, In pausa, Archiviato), which Atlas reads too.
+- **The picker** then has two steps: big pills for the groups, named as in Notion, plus "No project"; then the group's pills under "‹ PROJECT · PRIMARIO". It opens on the chosen project's group, or on the groups without one.
+- **Projects** is split by group under mono overlines; paused projects come last in their group and say "paused"; archived ones show nowhere but their tasks still show on Today and Calendar. A project with no row goes in the last group.
+- **Stored** in Room (`project_groups`, `registry`, schema version 4), pulled with the projects; a registry that is gone keeps its copy and doesn't fail the sync. Without a registry everything is as drawn.
+
 Look:
 
 - **Palettes:** only Canary and Night, picked in setup or Settings, Canary by default. Sage and Blush were dropped, so mockups 04 and 14 show two swatches fewer; the two left keep the mockups' tile size. The phone's own dark theme makes no difference.
@@ -86,13 +93,14 @@ python3 tools/notion_e2e.py              # drive the app against a fake Notion: 
 python3 tools/reminders_e2e.py           # reminders and the morning list, moving the emulator's clock
 ```
 
-The scripts expect the emulator display described in `tools/screens.py` (390×844 dp at 2×) and write to `screenshots/`, which git ignores. `screens.py` covers mockups 05 to 13 (with 07a to 07c) in demo mode, compares the widget as the app draws it at the size of mockups 15 and 16, and puts the real widget on the home screen, then draws the Project widget at the same sizes and places it on "Work" through its picker; `notion_e2e.py` wipes the app's data and covers 01 to 04 and 14 against a fake Notion. `reminders_e2e.py` also wipes the app's data, and turns the emulator's automatic time off while it moves the clock; it turns it back on at the end. Mockups 07 and 07a now differ by the reminder stepper, which they don't draw (07a shows it on the note behind the calendar).
+The scripts expect the emulator display described in `tools/screens.py` (390×844 dp at 2×) and write to `screenshots/`, which git ignores. `screens.py` covers mockups 05 to 13 (with 07a to 07c) in demo mode, compares the widget as the app draws it at the size of mockups 15 and 16, and puts the real widget on the home screen, then draws the Project widget at the same sizes and places it on "Work" through its picker, and shoots Projects and the two-step picker with project groups (`m6-*`); `notion_e2e.py` wipes the app's data and covers 01 to 04 and 14 against a fake Notion. `reminders_e2e.py` also wipes the app's data, and turns the emulator's automatic time off while it moves the clock; it turns it back on at the end. Mockups 07 and 07a now differ by the reminder stepper, which they don't draw (07a shows it on the note behind the calendar).
 
 Release builds are signed from `keystore.properties` at the repo root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`), which git ignores; without it the APK is built unsigned. On the dev machine the key is `~/.android/stillnote-release.jks`. Keep both backed up: a release build signed with another key can't update the installed app. The launch extras below don't exist in release builds, so check a release build by hand, and look at logcat for what R8 removed: anything made by reflection (Glance callbacks, workers) needs a rule in `app/proguard-rules.pro` unless its library ships one.
 
 Debug builds take these launch extras, used by those scripts. Name the activity in full, since the package and the classes differ: `adb shell am start -n app.stillnote.debug/app.stillnote.MainActivity --ez demo true`.
 
 - `--ez demo true` shows the mockups' sample tasks and projects with "today" fixed to Mon 12 Oct 2026, and skips the first-run flow.
+- `--ez demo_groups true`, with `demo`, puts the sample projects in a sample registry: Primary and Secondary, with a paused "Garden" and an archived project that never shows.
 - `--es notion_url <url>` sends Notion calls to `tools/fake_notion.py` instead; it is remembered until given an empty value or the app's data is cleared.
 - `--ez render_widgets true` draws the widget's two mockup frames and the two picker previews from the sample tasks into the app's `files/widgets/`. The previews are copied by hand to `res/drawable-nodpi/widget_preview.png` and `project_widget_preview.png`.
 - `--ez pin_widget true` asks the launcher to place the Today widget, and `--ez pin_project_widget true` the Project one.

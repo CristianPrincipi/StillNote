@@ -35,8 +35,14 @@ interface TaskRepository {
 
     suspend fun restore(id: String)
 
-    /** Every project in card order, including ones with no tasks. */
+    /**
+     * Every project in card order, including ones with no tasks. With a project registry, the
+     * projects come group by group, paused ones last in each, and archived ones are left out.
+     */
     fun observeProjects(): Flow<List<Project>>
+
+    /** The registry's groups; empty without one. */
+    fun observeProjectGroups(): Flow<ProjectGroups>
 
     /** Adds an empty project; a blank or existing name is ignored. */
     suspend fun createProject(name: String)

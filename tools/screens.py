@@ -8,6 +8,7 @@ two mockups (15, 16) are drawn by the app itself at the mockups' own size and co
 real widget is put on the home screen and saved as m3-widget-home.png. The Project widget has no
 mockup: it is drawn at the same two sizes for a look, then placed on the "Work" project through its
 picker, which is saved as m3-project-picker.png, and the home screen as m3-project-widget-home.png.
+With a project registry, the Projects page and the two-step project picker are saved as m6-*.png.
 
 Needs adb, Pillow, and the debug build installed on an emulator set to the mockup's page:
 
@@ -314,7 +315,33 @@ def main():
                  "10-projects", "11-projects-add-menu", "12-new-task-project", "13-new-project"):
         print(f"{name}: {compare(name):.1%} of pixels differ")
 
+    groups()
     widgets()
+
+
+def groups():
+    """Projects and the project picker with a project registry (DESIGN.md §5.3). No mockup draws
+    them; the grouped Projects page and the picker opened from it are compared with 10 and 12."""
+    launch("--ez", "demo", "true", "--ez", "demo_groups", "true")
+    wait_for_label("Mark Reply to Marco about Friday as done")
+    tap("PROJECTS")
+    wait_for_label("Mark Draft the Q4 plan as done")
+    shot("m6-projects-groups")
+    tap("Add a task or project")
+    tap("New task")
+    tap("What needs doing?")
+    type_text("Send the slides to Marco")
+    back()  # hides the keyboard
+    shot("m6-new-task-project-group")
+    tap("Back to the groups")
+    shot("m6-new-task-project-groups")
+    tap("Secondary, 2 projects")
+    shot("m6-new-task-project-secondary")
+    close_sheet()
+    adb("shell", "input", "swipe", "390", "1500", "390", "300", "600")
+    shot("m6-projects-groups-end")
+    for name, mockup in (("m6-projects-groups", "10-projects"), ("m6-new-task-project-group", "12-new-task-project")):
+        print(f"{name}: {compare(name, mockup):.1%} of pixels differ from {mockup}")
 
 
 if __name__ == "__main__":
