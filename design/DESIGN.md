@@ -252,8 +252,8 @@ Shown once, before Today, until setup is finished. Every step has a **Back** lin
 **Connect Notion (step 1 of 3)**
 - Intro: "The app reads and writes your tasks with a Notion token that only you hold."
 - An index card titled "Get your token", with an **Open Notion ↗** link to `https://www.notion.so/developers/tokens` (the developer portal's personal access tokens) and four handwritten steps:
-  1. Open Notion's developer portal › Personal access tokens
-  2. Create a new token with the Notion API capability
+  1. Go to Personal access tokens
+  2. Create a token for the Notion API
   3. Copy it: Notion shows it only once
   4. Using a connection instead? ("Add it to your tasks database: ••• › Connections")
 - *Settled (Dec 2026):* the mockups (02) say "secret" and an internal integration; Notion now offers personal access tokens, which act as the user and need no sharing, so they are the main path, and an internal connection is still covered by step 4. The word is "token" everywhere.
@@ -337,10 +337,15 @@ The defaults for a new task haven't been decided; there's an open question on th
 - **Cards:** a single column of ProjectCards, 26 apart, with the page scrolling. Each card lists that project's **next open tasks** as MiniPostIts.
   - Order: by due date (soonest first; undated last), then by priority.
   - Tapping a check completes the task: it leaves the list and the card's done count goes up.
-  - Tapping the card header has no action yet (see §7).
+  - Tapping the card header opens the **ProjectSheet** (below).
 - **AddPad** (bottom right) toggles the **AddMenu**:
   - **New task** opens the NoteSheet with the ProjectPicker open (§4.3).
   - **New project** opens the NewProjectSheet.
+- **ProjectSheet** (settled Dec 2026, not drawn; asked for by the user to put away projects made by mistake or finished): the NewProjectSheet's card (342 wide, tilted −1°, tape, over the scrim and blur) with the overline "PROJECT", the name in Kalam 32/700 over the `indexRed` rule, the counts in mono `ink2` ("2 open · 5 done · Secondario", "· paused" when paused), one line in Kalam 18 `ink3`, and a row of text buttons: the action on the left, **CANCEL** on the right. The scrim, Back and Cancel close it unchanged.
+  - **Archive project**, for a Notion project with a registry row, when the registry has a Status with an archived option (§5.3): writes that option into the row's Status. The project leaves Projects, the picker and the widget's project list at once, as one archived in Notion does. The line says what happens to the open tasks, which stay in Notion: "2 open tasks stay in Notion; 1 has no date and won't show anywhere.", or "… and still show on Today and Calendar.", or with none open "It stays in Notion, archived. Set it back to active there to see it again."
+  - **Delete project**, for a project made on the phone that has no tasks: "It only exists on this phone." It goes without touching Notion.
+  - Otherwise only Cancel, and the line says why: "It has tasks. Move them to another project to delete it." (phone-only, with tasks), "Add it to the registry in Notion to archive it." (no row), "To archive it, give the registry's status an Archived option in Notion.", or "To archive it, set up a project registry with a status: Settings › Change database or fields."
+  - The app never removes an option from the Project select and never adds rows to the registry. Renaming and reordering projects stay in Notion; an archived project comes back by setting its status there.
 - **NewProjectSheet:**
   - The name is required.
   - Send creates the project (§5) and adds an empty card at the end of the list ("Nothing left here."). Ask before building reordering.
@@ -457,7 +462,7 @@ A second database that says which group each project belongs to and whether it i
 - **Matching:** a registry row belongs to the project whose name equals its title (case-insensitive, trimmed).
 - **Group:** the row's Group option. Groups are listed in the order of the select's options. A project with no row, or with no group, goes into the **last** group; so does a project made on the phone until its row exists in Notion.
 - **Status:** read from the option's name. Archived, Archiviato or Archiviata: the project never shows (no card, no pill, not in the widget's project list); its tasks still show on Today and Calendar. Paused, In pausa or On hold: it shows after the active projects of its group, and its card says "paused". Anything else, or no Status, is active.
-- **Sync:** the registry is read with the projects (every project pull, pull to sync, `PullWorker`) and kept in the local database, so groups work offline. The app never writes to it.
+- **Sync:** the registry is read with the projects (every project pull, pull to sync, `PullWorker`) and kept in the local database, so groups work offline. The app writes to it only to archive a project from the ProjectSheet (§4.5): it sets the row's Status to the first option it reads as archived. That change waits in the push queue like a task change, a pull doesn't undo it meanwhile, and a refusal shows "Couldn't save." with Retry.
 - **Without a registry**, or in local mode, the picker and the Projects page are as drawn.
 
 ---
@@ -506,7 +511,7 @@ Ask the user before inventing any of these:
 - When a local-mode user connects Notion later: copy the local tasks into Notion, keep them separate, or ask?
 - Error, offline and syncing states, including invalid secret, no databases found, and rate limited.
 - Editing an existing task (tap on a post-it?).
-- Tapping a project card header: a project detail page? Renaming or deleting a project? Reordering cards?
+- **Settled (Dec 2026): tapping a project card header** opens the ProjectSheet (§4.5): archive a finished project in the registry, or delete one made on the phone by mistake. Renaming and reordering stay in Notion.
 - The full colour mapping for the Sage, Blush and Night palettes (Night is a dark theme).
 - Defaults for new tasks: today or no date? priority None?
 - Calendar and clock pickers: should a single tap close them (picking a day, or picking the minutes), instead of needing the "Set" button? The mockups use "Set".

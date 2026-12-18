@@ -21,8 +21,9 @@ have one. One word, **token**, everywhere instead of "secret" and "integration".
 
 - **Setup step 1 (mockup 02).** The card keeps four lines, so it keeps its size:
   - Title "Get your token", with **Open Notion ↗**.
-  - 1 "Open Notion's developer portal › Personal access tokens"
-  - 2 "Create a new token with the Notion API capability"
+  - 1 "Go to Personal access tokens"
+  - 2 "Create a token for the Notion API"
+  - (Shortened while building so that each step fits on one line, as in mockup 02.)
   - 3 "Copy it: Notion shows it only once"
   - 4 "Using a connection instead?" with the mono detail "Add it to your tasks database: ••• › Connections"
   - Intro: "The app reads and writes your tasks with a Notion token that only you hold."

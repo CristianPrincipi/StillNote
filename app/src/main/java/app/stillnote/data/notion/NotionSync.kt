@@ -71,7 +71,31 @@ class NotionSync(
                 }
             }
         }
-        pending.isNotEmpty()
+        val archives = connection.database.registry?.let { pushArchives(connection.token, it) } ?: false
+        pending.isNotEmpty() || archives
+    }
+
+    /**
+     * Writes the archives made on the phone into the registry's status. One Notion refuses, or
+     * whose row is gone, waits behind "Couldn't save." like a refused task change.
+     */
+    private suspend fun pushArchives(token: String, registry: Registry): Boolean {
+        val pending = tasks.pendingArchives()
+        for (row in pending) {
+            val pageId = row.pageId
+            val option = row.archiveAs
+            if (pageId == null || option == null || registry.status == null) {
+                tasks.markArchiveFailed(row.key)
+                continue
+            }
+            try {
+                api.updatePage(token, pageId, registry.archiveProperties(option), false)
+                tasks.markArchived(row.key)
+            } catch (e: NotionException) {
+                if (e.kind == Kind.NotFound || e.kind == Kind.Rejected) tasks.markArchiveFailed(row.key) else throw e
+            }
+        }
+        return pending.isNotEmpty()
     }
 
     /** Brings the tasks dated [from]..[to] in line with Notion. */
@@ -102,9 +126,11 @@ class NotionSync(
      */
     private suspend fun pullRegistry(token: String, registry: Registry) {
         try {
-            val groups = registry.groups(api.schema(token, registry.id))
+            val schema = api.schema(token, registry.id)
+            val groups = registry.groups(schema)
+            val archiveAs = registry.archivedOption(schema)
             val rows = api.query(token, registry.id, null).mapNotNull(registry::toEntry).map {
-                RegistryRow(it.name.trim().lowercase(), it.group, it.state.name)
+                RegistryRow(it.name.trim().lowercase(), it.group, it.state.name, pageId = it.pageId, archiveAs = archiveAs)
             }
             tasks.applyRegistry(groups, rows)
         } catch (e: NotionException) {

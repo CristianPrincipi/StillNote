@@ -37,7 +37,8 @@ as described under [Setup](#setup).
 - **Calendar**: a month with each day's done and open tasks as small squares, and the chosen day's
   list underneath, where tasks can be ticked off or opened.
 - **Projects**: one index card per project with its open tasks. A new project stays on the phone
-  until its first task is saved, then it becomes an option in Notion.
+  until its first task is saved, then it becomes an option in Notion. Tapping a card's header can
+  delete a project made on the phone by mistake, or archive a finished one in the project registry.
 - **Project groups** (optional): point the app at a second Notion database that gives each project
   a group and a status. The project picker then asks for the group first, then the project;
   *Projects* is split by group, paused projects come last and archived ones are hidden.

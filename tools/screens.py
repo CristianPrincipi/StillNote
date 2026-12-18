@@ -339,6 +339,9 @@ def groups():
     tap("Secondary, 2 projects")
     shot("m6-new-task-project-secondary")
     close_sheet()
+    tap(next(label for label, _ in nodes() if label.startswith("Open Personal.")))
+    shot("m6-project-sheet")  # no mockup: the sheet came after the design
+    back()
     adb("shell", "input", "swipe", "390", "1500", "390", "300", "600")
     shot("m6-projects-groups-end")
     for name, mockup in (("m6-projects-groups", "10-projects"), ("m6-new-task-project-group", "12-new-task-project")):

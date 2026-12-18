@@ -320,8 +320,8 @@ private fun HowToCard(onOpenNotion: () -> Unit) {
                 LabelButton("Open Notion", onOpenNotion, Modifier.padding(horizontal = 10.dp), trailing = StillIcons.ExternalLink, letterSpacing = 0.1f)
             }
             Column(Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 12.dp)) {
-                HowToStep(1, "Open Notion's developer portal › Personal access tokens")
-                HowToStep(2, "Create a new token with the Notion API capability")
+                HowToStep(1, "Go to Personal access tokens")
+                HowToStep(2, "Create a token for the Notion API")
                 HowToStep(3, "Copy it: Notion shows it only once")
                 HowToStep(4, "Using a connection instead?", "Add it to your tasks database: ••• › Connections")
             }

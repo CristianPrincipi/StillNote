@@ -28,7 +28,7 @@ Tasks:
 - **Order on Today:** time ascending with untimed tasks last, then High to None.
 - **Order within a Calendar day:** done tasks first, then the Today order. This applies to the day's squares and to the day panel.
 - **Ticking on Calendar** (asked for by the user; not in the mockups): the circle on a day panel row ticks the task off, or back on, on any day, with a 48 dp target around the 18 dp circle. The rest of the row still opens the task to edit.
-- **No design yet, so no action:** tapping a project card's header.
+- **A project card's header** opens the project sheet (DESIGN.md §4.5, asked for by the user): Archive for a Notion project with a registry row, which writes the registry's archived status; Delete for a project made on the phone with no tasks; otherwise only Cancel and a line saying why. The app never removes a Project option or adds a registry row; renaming and reordering stay in Notion.
 - **Stroke weights:** use the widths in DESIGN.md and the HTML (1.6 dp circles, and so on). The PNGs draw them thinner only because their renderer rounded fractional borders down to 1 px.
 - **App id** `app.stillnote`, **minSdk** 26. Debug builds are `app.stillnote.debug`, labelled "StillNote debug", so they install next to the release build; their classes stay in `app.stillnote`.
 
@@ -58,7 +58,8 @@ Project groups (asked for by the user; DESIGN.md §3 ProjectPicker, §4.1, §4.5
 - **An optional project registry**, a second Notion database chosen in setup step 2's "Project groups" box (so also from Settings → "Change database or fields"): its title is the project name, a Group select and maybe a Status select. Project names still come from the Project select; a registry row matches by name, ignoring case. The user's registry is "Progetti" in Life OS (Gruppo: Primario, Secondario; Stato: Attivo, In pausa, Archiviato), which Atlas reads too.
 - **The picker** then has two steps: big pills for the groups, named as in Notion, plus "No project"; then the group's pills under "‹ PROJECT · PRIMARIO". It opens on the chosen project's group, or on the groups without one.
 - **Projects** is split by group under mono overlines; paused projects come last in their group and say "paused"; archived ones show nowhere but their tasks still show on Today and Calendar. A project with no row goes in the last group.
-- **Stored** in Room (`project_groups`, `registry`, schema version 4), pulled with the projects; a registry that is gone keeps its copy and doesn't fail the sync. Without a registry everything is as drawn.
+- **Stored** in Room (`project_groups`, `registry`; schema version 5 keeps each row's page, archive option and pending archive), pulled with the projects; a registry that is gone keeps its copy and doesn't fail the sync. Without a registry everything is as drawn.
+- **Archiving** writes the first Status option the app reads as archived. It waits in the push queue like a task change, a pull leaves a waiting archive alone, and a refusal shows "Couldn't save." with Retry.
 
 Look:
 

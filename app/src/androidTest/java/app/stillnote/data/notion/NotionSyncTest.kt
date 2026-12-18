@@ -400,7 +400,11 @@ class NotionSyncTest {
 
         assertEquals(listOf("Primario", "Secondario"), tasks.observeProjectGroups().first().map { it.name })
         assertEquals(
-            setOf(RegistryRow("work", "Primario", "Active"), RegistryRow("home", "Secondario", "Paused"), RegistryRow("old", "Secondario", "Archived")),
+            setOf(
+                RegistryRow("work", "Primario", "Active", pageId = "r-Work", archiveAs = "Archiviato"),
+                RegistryRow("home", "Secondario", "Paused", pageId = "r-home", archiveAs = "Archiviato"),
+                RegistryRow("old", "Secondario", "Archived", pageId = "r-Old", archiveAs = "Archiviato"),
+            ),
             tasks.observeRegistry().first().toSet(),
         )
 
@@ -423,9 +427,77 @@ class NotionSyncTest {
         notion.failSource["reg"] = Kind.NotFound
         assertEquals(Outcome.Done, sync.pullProjects())
 
-        assertEquals(listOf(RegistryRow("work", "Primario", "Active")), tasks.observeRegistry().first())
+        assertEquals(listOf(RegistryRow("work", "Primario", "Active", pageId = "r-Work")), tasks.observeRegistry().first())
         account.signOut()
         assertTrue(tasks.observeRegistry().first().isEmpty())
+    }
+
+    @Test
+    fun anArchiveWritesTheStatusAndAPullMeanwhileDoesNotUndoIt() = runBlocking {
+        notion.schemas["ds-1"] = tasksSchema
+        notion.schemas["reg"] = registrySchema
+        notion.otherPages["reg"] = listOf(registryPage("Work", "Primario", "Attivo"), registryPage("Home", "Secondario", "Attivo"))
+        store.save(Database("ds-1", "Tasks", mapping, Registry("reg", "Progetti", "grp", "st")))
+        sync.pullProjects()
+
+        tasks.archive("work")
+        assertEquals(1, tasks.observePendingCount().first())
+        // Notion still says active until the archive is pushed.
+        sync.pullProjects()
+        assertEquals("Archived", tasks.observeRegistry().first().first { it.key == "work" }.state)
+
+        assertEquals(Outcome.Done, sync.push())
+        val update = notion.updates.single()
+        assertEquals("r-Work", update.pageId)
+        assertEquals(buildJsonObject { putJsonObject("st") { putJsonObject("select") { put("name", "Archiviato") } } }, update.properties)
+        assertEquals(0, tasks.observePendingCount().first())
+
+        notion.otherPages["reg"] = listOf(registryPage("Work", "Primario", "Archiviato"), registryPage("Home", "Secondario", "Attivo"))
+        sync.pullProjects()
+        val work = tasks.observeRegistry().first().first { it.key == "work" }
+        assertEquals("Archived", work.state)
+        assertFalse(work.archiving)
+    }
+
+    @Test
+    fun aRefusedArchiveWaitsForRetry() = runBlocking {
+        notion.schemas["ds-1"] = tasksSchema
+        notion.schemas["reg"] = registrySchema
+        notion.otherPages["reg"] = listOf(registryPage("Work", "Primario", "Attivo"))
+        store.save(Database("ds-1", "Tasks", mapping, Registry("reg", "Progetti", "grp", "st")))
+        sync.pullProjects()
+        notion.failUpdate["r-Work"] = Kind.Rejected
+
+        tasks.archive("work")
+        sync.push()
+
+        assertEquals(1, tasks.observeFailedCount().first())
+        assertEquals(0, tasks.observePendingCount().first())
+        // Still hidden: the strip says it wasn't saved.
+        assertEquals("Archived", tasks.observeRegistry().first().single().state)
+
+        notion.failUpdate.clear()
+        tasks.retryFailed()
+        sync.push()
+        assertEquals(0, tasks.observeFailedCount().first())
+        assertEquals(1, notion.updates.size)
+    }
+
+    @Test
+    fun onlyAnEmptyProjectMadeOnThePhoneCanBeDeleted() = runBlocking {
+        notion.schemas["ds-1"] = tasksSchema
+        sync.pullProjects()
+        tasks.addLocalProject("Ggggg")
+        tasks.addLocalProject("Garden")
+        tasks.insert(TaskRow(id = "t1", title = "Seeds", date = null, priority = "None", project = "Garden", created = 1))
+
+        tasks.deleteLocalProject("Ggggg")
+        tasks.deleteLocalProject("Garden")
+
+        // Work and Home come from Notion's select, and stay.
+        assertEquals(listOf("Work", "Home", "Garden"), tasks.observeProjects().first().map { it.name })
+        tasks.deleteLocalProject("Work")
+        assertEquals(listOf("Work", "Home", "Garden"), tasks.observeProjects().first().map { it.name })
     }
 
     @Test

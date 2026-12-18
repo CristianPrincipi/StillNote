@@ -87,8 +87,12 @@ Setup step 2 has a *Project groups* box under the fields. It picks a database na
   still show on *Today* and *Calendar*. Any other status counts as active.
 - A project with no row in the registry goes in the last group.
 
-Names are matched ignoring case. StillNote only reads the registry, with the projects, and keeps a
-copy for offline use.
+Names are matched ignoring case. StillNote reads the registry with the projects and keeps a copy for
+offline use. It writes to it only when you archive a project from the phone: tap a card's header on
+*Projects*, then *Archive project*, and the row's status is set to its archived option (for example
+`Archiviato`). The project's tasks stay as they are; set the status back in Notion to see the project
+again. A project made on the phone with no tasks can be deleted from the same card instead; one
+that exists in Notion never is, since that would leave its tasks without a project.
 
 ## What StillNote reads and writes
 

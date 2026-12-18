@@ -22,7 +22,7 @@ import java.util.UUID
 class LocalTaskRepository(
     private val tasks: TaskDao,
     private val sync: NotionSync,
-    account: NotionAccount,
+    private val account: NotionAccount,
     online: Flow<Boolean>,
     private val scope: CoroutineScope,
     private val schedulePush: () -> Unit,
@@ -75,17 +75,25 @@ class LocalTaskRepository(
         schedulePush()
     }
 
-    override fun observeProjects(): Flow<List<Project>> =
-        combine(tasks.observeProjects(), tasks.observeProjectTasks(), tasks.observeProjectGroups(), tasks.observeRegistry()) { projects, rows, groups, registry ->
-            val byProject = rows.map(TaskRow::toTask).groupBy { it.project }
-            // A task can name a project that isn't in the list yet; give it a card rather than hide it.
-            val names = projects.map { it.name } + byProject.keys.filterNotNull().filter { name -> projects.none { it.name == name } }
-            val list = names.map { name ->
-                val (done, open) = byProject[name].orEmpty().partition { it.done }
-                Project(name, open.sortedWith(TaskOrder.project), done.size)
-            }
-            groupProjects(list, groups.map { it.name }, registry)
+    override fun observeProjects(): Flow<List<Project>> = combine(
+        tasks.observeProjects(),
+        tasks.observeProjectTasks(),
+        tasks.observeProjectGroups(),
+        tasks.observeRegistry(),
+        account.database.map { it?.registry?.status != null }.distinctUntilChanged(),
+    ) { projects, rows, groups, registry, hasStatus ->
+        val byProject = rows.map(TaskRow::toTask).groupBy { it.project }
+        val local = projects.filter { it.local }.map { it.name }.toSet()
+        val byKey = registry.associateBy { it.key }
+        // A task can name a project that isn't in the list yet; give it a card rather than hide it.
+        val names = projects.map { it.name } + byProject.keys.filterNotNull().filter { name -> projects.none { it.name == name } }
+        val list = names.map { name ->
+            val (done, open) = byProject[name].orEmpty().partition { it.done }
+            val fate = ProjectFate.of(name in local, open.size + done.size, hasStatus, registry, byKey[name.trim().lowercase()])
+            Project(name, open.sortedWith(TaskOrder.project), done.size, fate = fate)
         }
+        groupProjects(list, groups.map { it.name }, registry)
+    }
 
     override fun observeProjectGroups(): Flow<ProjectGroups> =
         combine(tasks.observeProjectGroups(), tasks.observeRegistry()) { groups, registry ->
@@ -95,6 +103,13 @@ class LocalTaskRepository(
     override suspend fun createProject(name: String) {
         if (name.isNotBlank()) tasks.addLocalProject(name.trim())
     }
+
+    override suspend fun archiveProject(name: String) {
+        tasks.archive(name.trim().lowercase())
+        schedulePush()
+    }
+
+    override suspend fun deleteProject(name: String) = tasks.deleteLocalProject(name)
 
     override val features: Flow<Features> = account.database.map { database ->
         database?.mapping?.let { Features(priority = it.priority != null, projects = it.project != null, notion = true) } ?: Features()

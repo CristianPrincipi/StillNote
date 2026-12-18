@@ -46,6 +46,7 @@ object Reminder {
 /**
  * A project and what its card shows: the tasks still open, and how many are done. With a
  * project registry, [group] is its group and [paused] says it is on hold; otherwise null and false.
+ * [fate] is what its sheet can do with it.
  */
 data class Project(
     val name: String,
@@ -53,7 +54,57 @@ data class Project(
     val done: Int,
     val group: String? = null,
     val paused: Boolean = false,
+    val fate: ProjectFate = ProjectFate.NoRegistry,
 )
+
+/**
+ * What the project sheet can do with a project, and if nothing, why (DESIGN.md §4.5). Only a
+ * project made on this phone can be deleted, and only a registry row can be archived: the app
+ * never removes an option from Notion's Project select.
+ */
+enum class ProjectFate {
+    /** Made on this phone and with no tasks: it can be deleted. */
+    Delete,
+
+    /** Made on this phone, but it has tasks. */
+    HasTasks,
+
+    /** Its registry row can be marked archived. */
+    Archive,
+
+    /** The registry has no row for it. */
+    NotInRegistry,
+
+    /** The registry's status has no option the app reads as archived. */
+    NoArchivedOption,
+
+    /** No registry, or one without a status. */
+    NoRegistry,
+    ;
+
+    companion object {
+        /**
+         * The fate of a project. [local] says it was made on this phone, [tasks] counts its tasks,
+         * open and done; [hasStatus] says the registry has a status; [rows] is the registry's copy
+         * and [row] the project's own row in it, if any.
+         */
+        fun of(local: Boolean, tasks: Int, hasStatus: Boolean, rows: Collection<RegistryRowView>, row: RegistryRowView?): ProjectFate = when {
+            local -> if (tasks == 0) Delete else HasTasks
+            !hasStatus -> NoRegistry
+            row != null && row.pageId != null && row.archiveAs != null -> Archive
+            row == null || row.pageId == null -> if (rows.isNotEmpty() && rows.none { it.archiveAs != null }) NoArchivedOption else NotInRegistry
+            else -> NoArchivedOption
+        }
+    }
+}
+
+/** What [ProjectFate.of] needs from a registry row. */
+interface RegistryRowView {
+    val pageId: String?
+
+    /** The status option to write to archive it, or null if the status has none. */
+    val archiveAs: String?
+}
 
 /** A project's status in the registry, read from the option's name (DESIGN.md §5.3). */
 enum class ProjectState {

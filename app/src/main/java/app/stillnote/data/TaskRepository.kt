@@ -47,6 +47,12 @@ interface TaskRepository {
     /** Adds an empty project; a blank or existing name is ignored. */
     suspend fun createProject(name: String)
 
+    /** Marks the project archived in the registry, if its [Project.fate] allows it; it then shows nowhere. */
+    suspend fun archiveProject(name: String)
+
+    /** Deletes a project made on this phone, if its [Project.fate] allows it. */
+    suspend fun deleteProject(name: String)
+
     val features: Flow<Features>
 
     val syncStatus: Flow<SyncStatus>

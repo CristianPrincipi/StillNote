@@ -5,6 +5,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 
 /**
  * The optional project registry (DESIGN.md §5.3): a second database whose titles are project
@@ -19,7 +20,18 @@ data class Registry(val id: String, val name: String, val group: String, val sta
         if (title.isEmpty()) return null
         val group = page.properties[group]?.obj("select")?.string("name")
         val status = status?.let { page.properties[it]?.obj("select")?.string("name") }
-        return RegistryEntry(title, group, ProjectState.of(status))
+        return RegistryEntry(title, group, ProjectState.of(status), page.id)
+    }
+
+    /** The first option of the Status select the app reads as archived, or null if it has none. */
+    fun archivedOption(schema: Schema): String? =
+        status?.let { id -> schema.properties.firstOrNull { it.id == id } }?.options?.firstOrNull { ProjectState.of(it) == ProjectState.Archived }
+
+    /** The properties that mark a row [option]: its status, set to that option. */
+    fun archiveProperties(option: String): JsonObject = buildJsonObject {
+        putJsonObject(status ?: error("A registry without a status can't archive")) {
+            putJsonObject("select") { put("name", option) }
+        }
     }
 
     /** The registry's groups, in the order of the Group select's options. */
@@ -58,5 +70,5 @@ data class Registry(val id: String, val name: String, val group: String, val sta
     }
 }
 
-/** One registry row: the project's name as written there, its group, and whether it is in use. */
-data class RegistryEntry(val name: String, val group: String?, val state: ProjectState)
+/** One registry row: the project's name as written there, its group, whether it is in use, and its page. */
+data class RegistryEntry(val name: String, val group: String?, val state: ProjectState, val pageId: String? = null)

@@ -4,6 +4,7 @@ import app.stillnote.data.local.RegistryRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -19,6 +20,8 @@ import java.time.YearMonth
 class FakeTaskRepository(private val groups: Boolean = false) : TaskRepository {
     private val tasks = MutableStateFlow(FakeData.tasks())
     private val projects = MutableStateFlow(FakeData.projects() + if (groups) FakeData.registryOnlyProjects() else emptyList())
+    private val registry = MutableStateFlow(FakeData.registry)
+    private val local = MutableStateFlow(emptySet<String>())
     private val trashed = mutableMapOf<String, Pair<Int, Task>>()
     private var created = 0
 
@@ -83,14 +86,32 @@ class FakeTaskRepository(private val groups: Boolean = false) : TaskRepository {
         tasks.update { all -> all.toMutableList().apply { add(index.coerceAtMost(size), task) } }
     }
 
-    override fun observeProjects(): Flow<List<Project>> =
-        if (!groups) projects else projects.map { groupProjects(it, FakeData.groupNames, FakeData.registry) }
+    override fun observeProjects(): Flow<List<Project>> = combine(projects, registry, local) { all, rows, local ->
+        val byKey = rows.associateBy { it.key }
+        val list = all.map {
+            it.copy(fate = ProjectFate.of(it.name in local, it.open.size + it.done, groups, rows, byKey[it.name.lowercase()]))
+        }
+        if (groups) groupProjects(list, FakeData.groupNames, rows) else list
+    }
 
     override fun observeProjectGroups(): Flow<ProjectGroups> =
-        flowOf(if (groups) projectGroups(FakeData.groupNames, FakeData.registry) else ProjectGroups())
+        if (groups) registry.map { projectGroups(FakeData.groupNames, it) } else flowOf(ProjectGroups())
 
     override suspend fun createProject(name: String) {
-        if (name.isNotBlank()) projects.update { it + Project(name.trim(), emptyList(), 0) }
+        if (name.isBlank() || projects.value.any { it.name.equals(name.trim(), ignoreCase = true) }) return
+        projects.update { it + Project(name.trim(), emptyList(), 0) }
+        local.update { it + name.trim() }
+    }
+
+    override suspend fun archiveProject(name: String) {
+        registry.update { rows -> rows.map { if (it.key == name.lowercase()) it.copy(state = ProjectState.Archived.name) else it } }
+    }
+
+    override suspend fun deleteProject(name: String) {
+        val project = projects.value.firstOrNull { it.name == name } ?: return
+        if (name !in local.value || project.open.isNotEmpty() || project.done > 0) return
+        projects.update { all -> all.filterNot { it.name == name } }
+        local.update { it - name }
     }
 
     override val features: Flow<Features> = flowOf(Features(notion = true))
@@ -175,13 +196,16 @@ internal object FakeData {
     /** The sample registry's groups, and where it puts each project: one is paused and one archived. */
     val groupNames = listOf("Primary", "Secondary")
     val registry = listOf(
-        RegistryRow("work", "Primary", ProjectState.Active.name),
-        RegistryRow("personal", "Primary", ProjectState.Active.name),
-        RegistryRow("errands", "Secondary", ProjectState.Active.name),
-        RegistryRow("garden", "Primary", ProjectState.Paused.name),
-        RegistryRow("old flat", "Secondary", ProjectState.Archived.name),
+        row("work", "Primary", ProjectState.Active),
+        row("personal", "Primary", ProjectState.Active),
+        row("errands", "Secondary", ProjectState.Active),
+        row("garden", "Primary", ProjectState.Paused),
+        row("old flat", "Secondary", ProjectState.Archived),
         // Reading has no row, so it goes in the last group.
     )
+
+    private fun row(key: String, group: String, state: ProjectState) =
+        RegistryRow(key, group, state.name, pageId = "registry-$key", archiveAs = "Archived")
 
     /** Projects that only the grouped demo has: a paused one and an archived one, which never shows. */
     fun registryOnlyProjects(): List<Project> = listOf(

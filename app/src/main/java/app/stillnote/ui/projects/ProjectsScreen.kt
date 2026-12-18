@@ -33,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -75,7 +77,7 @@ import app.stillnote.ui.theme.projectCardTilt
 /**
  * One index card per project, each listing its open tasks. The "+" pad opens a two-item menu:
  * [onNewTask] gets the project whose card is at the top of the screen, and [onNewProject]
- * opens the new-project sheet.
+ * opens the new-project sheet. A card's header opens that project's sheet through [onOpenProject].
  */
 @Composable
 fun ProjectsScreen(
@@ -85,6 +87,7 @@ fun ProjectsScreen(
     onNewTask: (project: String?) -> Unit,
     onNewProject: () -> Unit,
     onEditTask: (Task) -> Unit,
+    onOpenProject: (Project) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -106,7 +109,7 @@ fun ProjectsScreen(
                 when {
                     !state.features.projects -> Hint("This database has no project field.")
                     state.loaded && state.projects.isEmpty() -> Hint("No projects yet.")
-                    else -> ProjectCards(state.projects, cards, viewModel::complete, onEditTask, Modifier.fillMaxSize())
+                    else -> ProjectCards(state.projects, cards, viewModel::complete, onEditTask, onOpenProject, Modifier.fillMaxSize())
                 }
             }
         }
@@ -149,6 +152,7 @@ private fun ProjectCards(
     cards: LazyListState,
     onComplete: (Task) -> Unit,
     onEdit: (Task) -> Unit,
+    onOpen: (Project) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -164,11 +168,11 @@ private fun ProjectCards(
         itemsIndexed(projects) { index, project ->
             val group = project.group?.takeIf { it != projects.getOrNull(index - 1)?.group }
             if (group == null) {
-                ProjectCard(project, projectCardTilt(index), onComplete, onEdit)
+                ProjectCard(project, projectCardTilt(index), onComplete, onEdit, { onOpen(project) })
             } else {
                 Column {
                     GroupHeading(group)
-                    ProjectCard(project, projectCardTilt(index), onComplete, onEdit, Modifier.padding(top = 14.dp))
+                    ProjectCard(project, projectCardTilt(index), onComplete, onEdit, { onOpen(project) }, Modifier.padding(top = 14.dp))
                 }
             }
         }
@@ -212,7 +216,14 @@ private fun Hint(text: String) {
 }
 
 @Composable
-private fun ProjectCard(project: Project, tilt: Float, onComplete: (Task) -> Unit, onEdit: (Task) -> Unit, modifier: Modifier = Modifier) {
+private fun ProjectCard(
+    project: Project,
+    tilt: Float,
+    onComplete: (Task) -> Unit,
+    onEdit: (Task) -> Unit,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val shape = RoundedCornerShape(2.dp)
     OnPaper {
         Column(
@@ -228,6 +239,8 @@ private fun ProjectCard(project: Project, tilt: Float, onComplete: (Task) -> Uni
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
+                    .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onOpen)
+                    .clearAndSetSemantics { contentDescription = "Open ${project.name}. ${counts(project)}" }
                     .cardHeader()
                     .padding(start = 16.dp, top = 12.dp, end = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

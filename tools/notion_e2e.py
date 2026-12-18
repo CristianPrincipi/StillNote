@@ -52,6 +52,11 @@ def on_screen(text, seconds=10):
     return wait_for(lambda: any(text in label for label in labels()), seconds)
 
 
+def tap_label(start):
+    """Taps the thing whose label starts with [start], such as a project card's header."""
+    tap(next((label for label in labels() if label.startswith(start)), start))
+
+
 def clear_field():
     adb("shell", "input", "keyevent", "123")  # move to the end
     adb("shell", "input", "keyevent", *["67"] * 60)  # then delete backwards
@@ -410,6 +415,12 @@ def project_groups():
     def task(title):
         return next((t for t in notion.tasks() if t["title"] == title), None)
 
+    def registry_state(name):
+        for page in notion.pages.values():
+            properties = page["properties"]
+            if page["parent"]["data_source_id"] == "ds-progetti" and "".join(t["plain_text"] for t in properties["Name"]["title"]) == name:
+                return (properties["Stato"]["select"] or {}).get("name")
+
     try:
         print("Project groups")
         fresh_install()
@@ -459,6 +470,26 @@ def project_groups():
         expect(on_screen("Back to the groups") and on_screen("David"), "New task from Projects opens on the first card's group")
         shot("m6-e2e-new-task-from-projects")
         close_sheet()
+
+        tap_label("Open David.")
+        expect(on_screen("ARCHIVE PROJECT"), "a Notion project in the registry can be archived")
+        expect(on_screen("1 open task stays in Notion; it has no date"), "and the sheet warns about its undated task")
+        shot("m6-e2e-project-sheet-archive")
+        tap("ARCHIVE PROJECT")
+        expect(wait_for(lambda: not any(l.startswith("Open David.") for l in labels()), 5), "an archived project leaves Projects at once")
+        expect(
+            wait_for(lambda: registry_state("David") == "Archiviato"),
+            "and its registry row says Archiviato in Notion",
+        )
+        tap("Add a task or project")
+        tap("New project")
+        type_text("Ggggg")
+        tap("Create project")
+        tap_label("Open Ggggg.")
+        expect(on_screen("DELETE PROJECT") and on_screen("It only exists on this phone."), "a project made on the phone by mistake can be deleted")
+        shot("m6-e2e-project-sheet-delete")
+        tap("DELETE PROJECT")
+        expect(wait_for(lambda: not any(l.startswith("Open Ggggg.") for l in labels()), 5), "and it is gone")
 
         tap("TASKS")
         tap("Settings")
