@@ -38,6 +38,9 @@ as described under [Setup](#setup).
   list underneath, where tasks can be ticked off or opened.
 - **Projects**: one index card per project with its open tasks. A new project stays on the phone
   until its first task is saved, then it becomes an option in Notion.
+- **Project groups** (optional): point the app at a second Notion database that gives each project
+  a group and a status. The project picker then asks for the group first, then the project;
+  *Projects* is split by group, paused projects come last and archived ones are hidden.
 - **Reminders**: every timed task reminds you 5 to 60 minutes before (10 by default, or its own in
   the clock picker). The notification has *Done*, *Later* and *Edit*. A morning list can show
   today's tasks that have no time, at a time you choose.
@@ -200,7 +203,13 @@ On first launch, *Use without Notion* keeps every task on the phone. You can con
 3. **Connect the token to the database.** In Notion, open the database → `•••` → *Connections*, and
    add your connection. A valid token cannot see a database until you do this.
 
-4. **Paste the token in the app.** Choose *Connect Notion* on first launch, or *Settings → Connect*.
+4. **Optional: a project registry.** To split projects into groups, make a second database with a
+   title holding the project's name (the same as its option in the project select), a *Select* for
+   the group, and optionally a *Select* for the status (`Active`, `Paused`, `Archived`, or `Attivo`,
+   `In pausa`, `Archiviato`). Connect it too; setup picks it in its *Project groups* box. See
+   [`docs/notion-setup.md`](docs/notion-setup.md#project-groups).
+
+5. **Paste the token in the app.** Choose *Connect Notion* on first launch, or *Settings → Connect*.
    StillNote checks the token, lists the databases it can see, and shows which property it picked
    for each field. The token is entered in the app only. It is never read from `local.properties`, a
    Gradle property or the build.
