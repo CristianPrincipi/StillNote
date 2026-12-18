@@ -65,6 +65,31 @@ Without a `Task` option, a task with no project has the select left empty.
 A project made in the app stays on the phone until its first task is saved; Notion then adds it to
 the select's options. StillNote never changes the database's structure otherwise.
 
+### Project groups
+
+Optionally, a second database, the **project registry**, puts each project in a group. It needs:
+
+| Property | Type | Required |
+| --- | --- | --- |
+| The project's name, the same as its option in the project select | Title | Yes |
+| The group (for example `Group` or `Gruppo`), one option per group | Select | Yes |
+| The status (for example `Status` or `Stato`) | Select | No |
+
+Setup step 2 has a *Project groups* box under the fields. It picks a database named `Projects` or
+`Progetti` that has a select named `Group` or `Gruppo`; otherwise choose one, or leave it on
+*Don't use*. With a registry:
+
+- The note's project picker shows the groups first, in the order of the group select's options,
+  and then the projects of the group you tap.
+- *Projects* shows the cards group by group.
+- A status option named `Paused`, `In pausa` or `On hold` puts the project last in its group,
+  marked "paused". One named `Archived`, `Archiviato` or `Archiviata` hides the project; its tasks
+  still show on *Today* and *Calendar*. Any other status counts as active.
+- A project with no row in the registry goes in the last group.
+
+Names are matched ignoring case. StillNote only reads the registry, with the projects, and keeps a
+copy for offline use.
+
 ## What StillNote reads and writes
 
 - **A new task** creates a page with the name, the date (and time), done, the priority and the
