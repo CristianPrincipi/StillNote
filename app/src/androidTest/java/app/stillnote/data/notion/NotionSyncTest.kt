@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.stillnote.data.Priority
+import app.stillnote.data.local.RegistryRow
 import app.stillnote.data.local.StillDatabase
 import app.stillnote.data.local.TaskDao
 import app.stillnote.data.local.TaskRow
@@ -361,6 +362,70 @@ class NotionSyncTest {
         assertTrue(tasks.observeProjects().first().isEmpty())
     }
 
+    private val registrySchema = Schema(
+        "Progetti",
+        listOf(
+            SchemaProperty("title", "Name", "title"),
+            SchemaProperty("grp", "Gruppo", "select", listOf("Primario", "Secondario")),
+            SchemaProperty("st", "Stato", "select", listOf("Attivo", "In pausa", "Archiviato")),
+        ),
+    )
+
+    private fun registryPage(name: String, group: String?, state: String?) = RemotePage(
+        id = "r-$name",
+        createdTime = 5,
+        properties = listOfNotNull(
+            "title" to buildJsonObject {
+                put("type", "title")
+                put("title", kotlinx.serialization.json.JsonArray(listOf(buildJsonObject { put("plain_text", name) })))
+            },
+            group?.let { "grp" to buildJsonObject { putJsonObject("select") { put("name", it) } } },
+            state?.let { "st" to buildJsonObject { putJsonObject("select") { put("name", it) } } },
+        ).toMap(),
+    )
+
+    @Test
+    fun aProjectPullCopiesTheRegistryAndAChangeOfRegistryForgetsIt() = runBlocking {
+        notion.schemas["ds-1"] = tasksSchema
+        notion.schemas["reg"] = registrySchema
+        notion.otherPages["reg"] = listOf(
+            registryPage("Work", "Primario", "Attivo"),
+            registryPage("home", "Secondario", "In pausa"),
+            registryPage("Old", "Secondario", "Archiviato"),
+            registryPage("", "Primario", null),
+        )
+        store.save(Database("ds-1", "Tasks", mapping, Registry("reg", "Progetti", "grp", "st")))
+
+        assertEquals(Outcome.Done, sync.pullProjects())
+
+        assertEquals(listOf("Primario", "Secondario"), tasks.observeProjectGroups().first().map { it.name })
+        assertEquals(
+            setOf(RegistryRow("work", "Primario", "Active"), RegistryRow("home", "Secondario", "Paused"), RegistryRow("old", "Secondario", "Archived")),
+            tasks.observeRegistry().first().toSet(),
+        )
+
+        // Another registry, or none, drops the copy until the next sync.
+        account.choose(DataSource("ds-1", "Tasks"), mapping, null)
+        assertTrue(tasks.observeProjectGroups().first().isEmpty())
+        assertTrue(tasks.observeRegistry().first().isEmpty())
+    }
+
+    @Test
+    fun aRegistryThatIsNoLongerSharedKeepsItsCopyAndDoesNotFailTheSync() = runBlocking {
+        notion.schemas["ds-1"] = tasksSchema
+        notion.schemas["reg"] = registrySchema
+        notion.otherPages["reg"] = listOf(registryPage("Work", "Primario", null))
+        store.save(Database("ds-1", "Tasks", mapping, Registry("reg", "Progetti", "grp", null)))
+        sync.pullProjects()
+
+        notion.failSource["reg"] = Kind.NotFound
+        assertEquals(Outcome.Done, sync.pullProjects())
+
+        assertEquals(listOf(RegistryRow("work", "Primario", "Active")), tasks.observeRegistry().first())
+        account.signOut()
+        assertTrue(tasks.observeRegistry().first().isEmpty())
+    }
+
     @Test
     fun aProjectMadeOnThePhoneStaysWhenNotionIsDisconnected() = runBlocking {
         notion.schemas["ds-1"] = tasksSchema
@@ -420,10 +485,15 @@ private class ScriptedNotion : NotionApi {
 
     override suspend fun schema(token: String, dataSourceId: String): Schema = schemas.getValue(dataSourceId).also { called() }
 
-    override suspend fun query(token: String, dataSourceId: String, filter: JsonObject): List<RemotePage> {
+    /** Pages of data sources other than the tasks', such as a project registry. */
+    val otherPages = mutableMapOf<String, List<RemotePage>>()
+    val failSource = mutableMapOf<String, Kind>()
+
+    override suspend fun query(token: String, dataSourceId: String, filter: JsonObject?): List<RemotePage> {
         called()
-        queried += filter
-        return pages
+        failSource[dataSourceId]?.let { throw NotionException(it) }
+        if (filter != null) queried += filter
+        return otherPages[dataSourceId] ?: pages
     }
 
     override suspend fun createPage(token: String, dataSourceId: String, properties: JsonObject): String {

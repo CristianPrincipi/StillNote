@@ -78,10 +78,10 @@ class NotionClient(
         return Schema(source.plainText("title"), properties)
     }
 
-    override suspend fun query(token: String, dataSourceId: String, filter: JsonObject): List<RemotePage> =
+    override suspend fun query(token: String, dataSourceId: String, filter: JsonObject?): List<RemotePage> =
         paged(MAX_PAGES) { cursor ->
             call(token, "POST", "/v1/data_sources/$dataSourceId/query", buildJsonObject {
-                put("filter", filter)
+                filter?.let { put("filter", it) }
                 put("page_size", PAGE_SIZE)
                 cursor?.let { put("start_cursor", it) }
             })

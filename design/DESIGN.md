@@ -223,9 +223,9 @@ These are line icons drawn like an ink pen: 1.6–1.8 dp stroke, round caps and 
 | **CalendarPicker** | A `card` sheet, 350 wide, tilted 0.8°, with tape. It lies over the note with `scrimPicker` between them; tapping the scrim closes it without changes. **Header** (index-card style, `indexRed` rule under it): year overline, month in Kalam 32/700, and ‹ › month arrows (‹ disabled on the current month; no limit going forward). **Grid:** weekday row `M T W T F S S` (Monday first); days of other months are left blank. Each day is a 46-tall cell: a mono 15 number inside a 30 dp hand-drawn ring (ring only on today), and under it up to three 5 dp outline squares showing how many open tasks already fall on that day, so the user can spot a free day. **Past days** are `inkDisabled` and can't be selected. The **selected day** becomes a small `canary` post-it (−3°, shadow). **Footer:** "NO DATE" text button on the left (clears the date); a primary pill on the right that names the choice: "Set Tue 13 Oct ✓". |
 | **ClockPicker** | A `card` sheet, 350 wide, tilted −0.8°, with tape; same scrim behaviour. Uses **24-hour** time. **Header:** overline "TIME · PICK THE HOUR" (or "… THE MINUTES"), with "NO TIME" on the right (clears the time). **Display:** "18 : 00" in mono 46/500. The hour and minute parts are separate buttons, and the one being edited sits on `canary` tape (−2°). A part-of-day label goes underneath. **Clock face:** a 272 dp hand-drawn circle (1.6 dp `ink`, `paper` fill), with a 2 dp `ink` hand from the centre and a 14 dp `canary` pin with an `ink` border in the middle. **Hours mode:** outer ring 12, 1–11 (Kalam 21, radius 106) and inner ring 00, 13–23 (mono 13, `ink2`, radius 68). The selected number gets a 40 dp `canary` hand-drawn circle with an `ink` border, and the hand points to it. Tapping an hour selects it and **switches to minutes mode automatically**. **Minutes mode:** outer ring 00–55 in steps of 5 (Kalam 20). Dragging the hand should also work, snapping to 1 minute while dragging and to 5 on release, so any minute can be set. **Footer:** "CANCEL" text button and a primary pill "Set 18:00 ✓". |
 | **PriorityPicker** | Four 54×54 mini post-its: High, Medium, Low, None. Each shows its handwritten name and marks below. The selected one gets a 2 dp `ink` border, a tick and a small tilt; the others get a 1.2 dp border at 40% `ink`. **Picking one recolours the whole note** (crossfade, 260 ms). |
-| **ProjectPicker** | A wrapping row of pills, at least 44 tall, with a 1.4 dp `ink` border and Kalam 18 text: each project plus "No project". The selected pill is `ink` with `canary` text; the others use a translucent white fill. |
+| **ProjectPicker** | A wrapping row of pills, at least 44 tall, with a 1.4 dp `ink` border and Kalam 18 text: each project plus "No project". The selected pill is `ink` with `canary` text; the others use a translucent white fill. **With a project registry (§5.3) it has two steps.** Step 1, under the "PROJECT" overline: one big pill per group, in the registry's option order and named as in Notion ("Primario", "Secondario"), splitting the row evenly, 60 tall, Kalam 22 with a mono 11 count underneath ("9 projects ›"); the group holding the chosen project is filled like a selected pill. Under them, the ordinary "No project" pill. Step 2: the overline becomes a back button, "‹ PROJECT · PRIMARIO" (48 dp target), over the group's pills: active projects first, then paused ones, with no other mark. Past five rows of pills the list scrolls inside the note. Picking a project keeps step 2 open; ‹ goes back to step 1 and keeps the choice. "No project" is only in step 1. |
 | **CalendarDayCell** | 54 tall. Mono day number inside a 30 dp hand-drawn ring; the ring is only drawn for today. Under it, up to four 7 dp squares, one per task: filled `ink` means done, an outline means not done. The selected day becomes a small `canary` post-it, tilted −2°, with a shadow. Days outside the month are `inkDisabled` and can't be selected. |
-| **ProjectCard** | A full-width index card. Header (54 tall): the name in Kalam 25/700 on the left, and "6 open · 4 done" in mono `ink2` on the right, above the `indexRed` rule. Body: a vertical list of MiniPostIts with padding 12/14/14 and a 9 dp gap. **Max height 258 dp; it scrolls inside the card**, so about four items show with the fifth peeking out as a scroll hint. A card with no open tasks shows "Nothing left here." in Kalam 18 `ink3`. |
+| **ProjectCard** | A full-width index card. A paused project's count line ends in "· paused" (§5.3). Header (54 tall): the name in Kalam 25/700 on the left, and "6 open · 4 done" in mono `ink2` on the right, above the `indexRed` rule. Body: a vertical list of MiniPostIts with padding 12/14/14 and a 9 dp gap. **Max height 258 dp; it scrolls inside the card**, so about four items show with the fifth peeking out as a scroll hint. A card with no open tasks shows "Nothing left here." in Kalam 18 `ink3`. |
 | **NewProjectSheet** | An index card, 342 wide, tilted −1°, with tape, over the scrim plus blur. Header band: overline "NEW PROJECT" and a name input (Kalam 32/700, placeholder "Name it…"). On the ruled body: a short mono helper line and the send button at the bottom right. |
 | **TokenField** | `card` fill, 1.4 dp `ink` border, radius 3, 50–52 tall. Mono 14 password text. During setup it has a **Paste** text button and a show/hide eye; in Settings it has only the eye. |
 | **RadioRow** (setup database list, typography) | Full width, at least 52–54 tall: content on the left and a hand-drawn radio on the right. The selected row becomes a `card` sheet with the post-it shadow and a −0.5° tilt; the others are transparent with a dashed bottom border. |
@@ -268,6 +268,12 @@ Shown once, before Today, until setup is finished. Every step has a **Back** lin
   - An unmatched row shows "Not found · choose" in `inkHigh` mono.
   - Matching is automatic first: by name (case-insensitive, including Italian synonyms if cheap), then by type.
   - Task name, Done and Date are **required** for Next. Priority and Project are optional; without them, those features are hidden.
+- **Project groups box** (optional; only once Project is matched): a second dashed box, `PROJECT GROUPS · OPTIONAL`, in the Fields box's style, with three rows:
+  - **Registry**: a database of projects (§5.3). Its ▾ opens a sheet of RadioRows with every database plus "Don't use", the default. The app picks one itself only if it is called "Projects" or "Progetti" and has a select called "Group" or "Gruppo".
+  - **Group**: a select of the registry. Required while a registry is chosen.
+  - **Status**: a select of the registry, or "Don't use".
+  - A mono line under them: "Matches 20 of 20 projects by name", counting the Project options that have a row in the registry.
+  - The registry's title is its project name and isn't a row. Settings reaches this box through "Change database or fields"; there is nothing else to set up.
 - **Next** goes to *Choose a look*.
 
 **Choose a look (last step)**
@@ -298,7 +304,7 @@ Shown once, before Today, until setup is finished. Every step has a **Back** lin
    - For an exact time, tap the **time value** to open the **ClockPicker** (screens 7b–7c).
    - When either picker closes, the Stepper and the chip update to the chosen values. "No date" and "No time" clear them, and the chip then shows only what's left (or disappears).
 3. **Flag:** opens the PriorityPicker. The note recolours to the chosen priority and a chip shows "!!! High".
-4. **Project:** opens the ProjectPicker and the chip shows the project name. When the note is opened from Projects → **New task**, this picker is **already open** and preselects the project the user was looking at most recently (it's Work in the mock).
+4. **Project:** opens the ProjectPicker and the chip shows the project name. When the note is opened from Projects → **New task**, this picker is **already open** and preselects the project the user was looking at most recently (it's Work in the mock). With a registry (§5.3), the picker always opens on step 2 in the group of the chosen project (from Projects → New task, from a project widget's "+", when editing, or after closing and reopening it), and on step 1 when there is no project or "No project" is picked.
 5. **Send:** creates the task (§5) and closes the note. The new post-it appears where it belongs (Today if it's due today, and in its project card). Don't allow saving with an empty title.
 
 The defaults for a new task haven't been decided; there's an open question on this in §7.
@@ -324,6 +330,7 @@ The defaults for a new task haven't been decided; there's an open question on th
   - Overline "GROUPS OF NOTES".
   - Title "Projects".
   - Summary "4 projects · 12 open notes".
+- **Groups:** with a registry (§5.3) the cards are split by group, in the registry's option order. Each group starts with a mono overline and a 1 dp `rule` line to the right ("PRIMARIO ────"), 26 above it and 14 below. Within a group the cards keep their usual order, with paused projects last; archived projects have no card. Without a registry the page is as drawn, with no overlines.
 - **Cards:** a single column of ProjectCards, 26 apart, with the page scrolling. Each card lists that project's **next open tasks** as MiniPostIts.
   - Order: by due date (soonest first; undated last), then by priority.
   - Tapping a check completes the task: it leaves the list and the card's done count goes up.
@@ -440,6 +447,16 @@ A small post-it on the home screen showing **today's open tasks**, in two sizes.
 - Sync code is skipped; the widget and everything else still work.
 - The user can connect Notion later from Settings. What happens to the local tasks then is an open question (§7).
 
+### 5.3 Project registry (optional, Notion mode)
+
+A second database that says which group each project belongs to and whether it is still in use. The project names still come from the options of the task database's Project select; the registry only adds to them.
+
+- **Matching:** a registry row belongs to the project whose name equals its title (case-insensitive, trimmed).
+- **Group:** the row's Group option. Groups are listed in the order of the select's options. A project with no row, or with no group, goes into the **last** group; so does a project made on the phone until its row exists in Notion.
+- **Status:** read from the option's name. Archived, Archiviato or Archiviata: the project never shows (no card, no pill, not in the widget's project list); its tasks still show on Today and Calendar. Paused, In pausa or On hold: it shows after the active projects of its group, and its card says "paused". Anything else, or no Status, is active.
+- **Sync:** the registry is read with the projects (every project pull, pull to sync, `PullWorker`) and kept in the local database, so groups work offline. The app never writes to it.
+- **Without a registry**, or in local mode, the picker and the Projects page are as drawn.
+
 ---
 
 ## 6. Sample data (used in the mockups and for previews)
@@ -491,4 +508,5 @@ Ask the user before inventing any of these:
 - Defaults for new tasks: today or no date? priority None?
 - Calendar and clock pickers: should a single tap close them (picking a day, or picking the minutes), instead of needing the "Set" button? The mockups use "Set".
 - Task order on Today.
+- **Settled (Dec 2026): two-step project picker from a project registry** (§3 ProjectPicker, §4.1 Project groups box, §4.3, §4.5, §5.3), asked for by the user. Not drawn: the group pills, the group overlines on Projects, the Project groups box.
 - Notifications or reminders: out of scope for now. The home-screen widget is designed (§4.7) but comes after the main app works.

@@ -71,3 +71,16 @@ data class ProjectRow(
     /** Made on this phone and not (yet) an option in Notion. */
     val local: Boolean = false,
 )
+
+/** A group of the project registry, in the order of its select's options. */
+@Entity(tableName = "project_groups")
+data class ProjectGroupRow(@PrimaryKey val name: String, val position: Int)
+
+/** A row of the project registry. [key] is the project's name in lowercase, which is how tasks are matched to it. */
+@Entity(tableName = "registry")
+data class RegistryRow(
+    @PrimaryKey val key: String,
+    val groupName: String?,
+    /** A [app.stillnote.data.ProjectState] name. */
+    val state: String,
+)

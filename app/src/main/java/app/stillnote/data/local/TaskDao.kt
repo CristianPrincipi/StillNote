@@ -104,6 +104,7 @@ abstract class TaskDao {
     open suspend fun deleteSynced() {
         deleteSyncedTasks()
         deleteSyncedProjects()
+        clearRegistry()
     }
 
     // Projects.
@@ -143,6 +144,42 @@ abstract class TaskDao {
         existing.filter { it.local && it.name !in names }.sortedBy { it.position }.forEachIndexed { index, row ->
             putProject(row.copy(position = names.size + index))
         }
+    }
+
+    // The project registry.
+
+    @Query("SELECT * FROM project_groups ORDER BY position")
+    abstract fun observeProjectGroups(): Flow<List<ProjectGroupRow>>
+
+    @Query("SELECT * FROM registry")
+    abstract fun observeRegistry(): Flow<List<RegistryRow>>
+
+    @Query("DELETE FROM project_groups")
+    protected abstract suspend fun deleteProjectGroups()
+
+    @Query("DELETE FROM registry")
+    protected abstract suspend fun deleteRegistryRows()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    protected abstract suspend fun putProjectGroups(rows: List<ProjectGroupRow>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    protected abstract suspend fun putRegistryRows(rows: List<RegistryRow>)
+
+    /** Forgets the registry, which brings back the one-step picker. */
+    @Transaction
+    open suspend fun clearRegistry() {
+        deleteProjectGroups()
+        deleteRegistryRows()
+    }
+
+    /** Replaces the registry's copy with [groups], in order, and [rows]. */
+    @Transaction
+    open suspend fun applyRegistry(groups: List<String>, rows: List<RegistryRow>) {
+        clearRegistry()
+        putProjectGroups(groups.mapIndexed { index, name -> ProjectGroupRow(name, index) })
+        // Two rows for one name: the first one Notion returned wins.
+        putRegistryRows(rows.distinctBy { it.key })
     }
 
     // Pulling from Notion.

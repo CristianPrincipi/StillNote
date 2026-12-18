@@ -131,3 +131,33 @@ fun Pill(name: String, selected: Boolean, onPick: () -> Unit) {
         }
     }
 }
+
+/**
+ * Step 1 of the two-step project picker: a group, 60 tall, with its name in Kalam 22 over a mono
+ * count. [holdsChoice] fills it like a selected pill, since the chosen project is in it.
+ */
+@Composable
+fun GroupPill(name: String, count: Int, holdsChoice: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = LocalInk.current
+    val text = if (holdsChoice) ink.onInk else ink.ink
+    Column(
+        modifier = modifier
+            .height(60.dp)
+            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onOpen)
+            .semantics { contentDescription = "$name, $count ${if (count == 1) "project" else "projects"}" }
+            .background(if (holdsChoice) ink.ink else ink.wash, CircleShape)
+            .border(1.4.dp, ink.ink, CircleShape)
+            .padding(horizontal = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        HandText(name, 22f, color = text, lineHeight = 1f, maxLines = 1)
+        MonoText(
+            "$count ${if (count == 1) "project" else "projects"} ›",
+            11f,
+            Modifier.padding(top = 3.dp),
+            color = if (holdsChoice) text.copy(alpha = 0.8f) else ink.ink2,
+            maxLines = 1,
+        )
+    }
+}

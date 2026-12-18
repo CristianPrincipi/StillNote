@@ -1,5 +1,6 @@
 package app.stillnote.data.notion
 
+import app.stillnote.data.local.RegistryRow
 import app.stillnote.data.local.TaskDao
 import app.stillnote.data.notion.NotionException.Kind
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,7 +92,24 @@ class NotionSync(
         val pages = api.query(connection.token, connection.database.id, filter)
         val zone = zone()
         tasks.applyProjectPull(pages.map { mapping.toRow(it, zone) }, now() - SETTLE_MILLIS)
+        connection.database.registry?.let { pullRegistry(connection.token, it) }
         true
+    }
+
+    /**
+     * Copies the project registry's groups and rows. A registry that is gone or no longer shared
+     * keeps its last copy and doesn't fail the sync: the tasks matter more than their grouping.
+     */
+    private suspend fun pullRegistry(token: String, registry: Registry) {
+        try {
+            val groups = registry.groups(api.schema(token, registry.id))
+            val rows = api.query(token, registry.id, null).mapNotNull(registry::toEntry).map {
+                RegistryRow(it.name.trim().lowercase(), it.group, it.state.name)
+            }
+            tasks.applyRegistry(groups, rows)
+        } catch (e: NotionException) {
+            if (e.kind != Kind.NotFound && e.kind != Kind.Rejected) throw e
+        }
     }
 
     /** Stops retrying the changes that are still waiting; they show as failed until the user retries. */

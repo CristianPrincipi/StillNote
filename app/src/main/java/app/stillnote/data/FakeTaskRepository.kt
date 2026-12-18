@@ -1,5 +1,6 @@
 package app.stillnote.data
 
+import app.stillnote.data.local.RegistryRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,10 +12,13 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 
-/** In-memory sample tasks from design/DESIGN.md §6 and Calendar.dc.html, for comparing debug builds with the mockups. */
-class FakeTaskRepository : TaskRepository {
+/**
+ * In-memory sample tasks from design/DESIGN.md §6 and Calendar.dc.html, for comparing debug builds
+ * with the mockups. With [groups], the projects also come from a sample project registry (§5.3).
+ */
+class FakeTaskRepository(private val groups: Boolean = false) : TaskRepository {
     private val tasks = MutableStateFlow(FakeData.tasks())
-    private val projects = MutableStateFlow(FakeData.projects())
+    private val projects = MutableStateFlow(FakeData.projects() + if (groups) FakeData.registryOnlyProjects() else emptyList())
     private val trashed = mutableMapOf<String, Pair<Int, Task>>()
     private var created = 0
 
@@ -79,7 +83,11 @@ class FakeTaskRepository : TaskRepository {
         tasks.update { all -> all.toMutableList().apply { add(index.coerceAtMost(size), task) } }
     }
 
-    override fun observeProjects(): Flow<List<Project>> = projects
+    override fun observeProjects(): Flow<List<Project>> =
+        if (!groups) projects else projects.map { groupProjects(it, FakeData.groupNames, FakeData.registry) }
+
+    override fun observeProjectGroups(): Flow<ProjectGroups> =
+        flowOf(if (groups) projectGroups(FakeData.groupNames, FakeData.registry) else ProjectGroups())
 
     override suspend fun createProject(name: String) {
         if (name.isNotBlank()) projects.update { it + Project(name.trim(), emptyList(), 0) }
@@ -162,6 +170,23 @@ internal object FakeData {
         24 to listOf(Row("Giulia’s birthday", Priority.High, false)),
         26 to listOf(Row("Weekly review in Notion", Priority.Medium, false, "13:00")),
         29 to listOf(Row("Renew the train pass", Priority.Medium, false)),
+    )
+
+    /** The sample registry's groups, and where it puts each project: one is paused and one archived. */
+    val groupNames = listOf("Primary", "Secondary")
+    val registry = listOf(
+        RegistryRow("work", "Primary", ProjectState.Active.name),
+        RegistryRow("personal", "Primary", ProjectState.Active.name),
+        RegistryRow("errands", "Secondary", ProjectState.Active.name),
+        RegistryRow("garden", "Primary", ProjectState.Paused.name),
+        RegistryRow("old flat", "Secondary", ProjectState.Archived.name),
+        // Reading has no row, so it goes in the last group.
+    )
+
+    /** Projects that only the grouped demo has: a paused one and an archived one, which never shows. */
+    fun registryOnlyProjects(): List<Project> = listOf(
+        project("Garden", 2, "Order the seeds" to Priority.Low),
+        project("Old flat", 9, "Return the keys" to Priority.None),
     )
 
     /** The project cards as the Projects mockup draws them: (title, priority) pairs and a done count. */

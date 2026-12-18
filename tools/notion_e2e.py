@@ -7,7 +7,7 @@ It wipes the app's data first, then walks through: the first-run flow against th
 five databases, then a fresh install used without Notion, connected from Settings, synced both
 ways (tasks and projects, by pulling down, and in the background with the app closed), tasks
 changed from the app and from the widget, used offline, a refused change and its Retry, and
-disconnected.
+disconnected; then a fresh install with a project registry (m6-*.png).
 Screenshots go to screenshots/: the designed screens under their mockup's name, the rest as
 m2-*.png. The emulator needs the display described in tools/screens.py.
 """
@@ -396,12 +396,95 @@ def without_notion_then_connected():
         server.server_close()
 
 
+def project_groups():
+    """The optional project registry: found in setup, then the grouped Projects page and the two-step picker."""
+    notion = fake_notion.FakeNotion(registry=True)
+    server = fake_notion.serve(notion, PORT, quiet=True)
+    notion.add_registry_row("David", "Primario")
+    notion.add_registry_row("Steady", "Secondario", "In pausa")
+    notion.add_registry_row("Arch", "Secondario", "Archiviato")
+    notion.add_task("Sketch the logo", None, None, "High", project="David")
+    notion.add_task("Plan the week", today, "09:00", project="Steady")
+    notion.add_task("Old dotfiles", today, project="Arch")
+
+    def task(title):
+        return next((t for t in notion.tasks() if t["title"] == title), None)
+
+    try:
+        print("Project groups")
+        fresh_install()
+        tap("Connect Notion")
+        tap("Paste your secret", nth=1)
+        type_text(TOKEN)
+        back()
+        tap("Connect")
+        expect(on_screen("5 of 5 found"), "Tasks is matched as before")
+        adb("shell", "input", "swipe", "390", "1400", "390", "500", "500")
+        expect(on_screen("Registry: Progetti, change"), "the registry called Progetti is picked by itself")
+        expect(on_screen("Group: Gruppo, change") and on_screen("Status: Stato, change"), "with its Gruppo and Stato selects")
+        expect(on_screen("Matches 3 of 3 projects by name"), "and says how many projects it knows")
+        shot("m6-setup-project-groups")
+        tap("Registry: Progetti, change")
+        expect(on_screen("Don't use"), "the registry can be turned off")
+        shot("m6-setup-registry-picker")
+        tap("Progetti")
+        tap("Next")
+        tap("Start writing")
+        expect(on_screen("Old dotfiles"), "an archived project's task still shows on Today")
+
+        tap("PROJECTS")
+        expect(on_screen("PRIMARIO") and on_screen("SECONDARIO"), "Projects is split by group")
+        expect(on_screen("· paused"), "a paused project says so")
+        expect("Arch" not in labels(), "an archived project has no card")
+        shot("m6-projects-groups")
+
+        tap("TASKS")
+        tap("Add a task")
+        type_text("Fix the bot")
+        back()
+        tap("Set project")
+        expect(on_screen("Primario, 1 project") and on_screen("Secondario, 1 project"), "the project picker starts on the groups")
+        expect("No project" in labels(), "with No project next to them")
+        shot("m6-picker-groups")
+        tap("Secondario, 1 project")
+        expect(on_screen("Back to the groups") and on_screen("Steady"), "a group opens on its projects")
+        shot("m6-picker-group")
+        tap("Steady")
+        tap("Save task")
+        expect(wait_for(lambda: (task("Fix the bot") or {}).get("project") == "Steady"), "the task is filed under the picked project")
+
+        tap("PROJECTS")
+        tap("Add a task or project")
+        tap("New task")
+        expect(on_screen("Back to the groups") and on_screen("David"), "New task from Projects opens on the first card's group")
+        shot("m6-new-task-from-projects")
+        close_sheet()
+
+        tap("TASKS")
+        tap("Settings")
+        tap("Change database or fields")
+        tap("Connect")
+        on_screen("5 of 5 found")
+        adb("shell", "input", "swipe", "390", "1400", "390", "500", "500")
+        tap("Registry: Progetti, change")
+        tap("Don't use")
+        tap("Save")
+        back()
+        tap("PROJECTS")
+        expect(on_screen("Steady") and not on_screen("PRIMARIO", seconds=2), "without the registry Projects is as drawn")
+        expect(on_screen("Arch"), "and an archived project is back")
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 try:
     airplane(False)
     adb("reverse", f"tcp:{PORT}", f"tcp:{PORT}")  # the phone's 127.0.0.1:PORT is this machine's
     os.makedirs(os.path.join(OUT, "compare"), exist_ok=True)
     first_run_against_the_mockups()
     without_notion_then_connected()
+    project_groups()
 finally:
     airplane(False)
 

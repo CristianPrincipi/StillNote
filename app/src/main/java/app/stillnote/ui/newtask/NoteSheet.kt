@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -70,6 +73,7 @@ import app.stillnote.data.Priority
 import app.stillnote.data.Reminder
 import app.stillnote.ui.components.CalendarPicker
 import app.stillnote.ui.components.ClockPicker
+import app.stillnote.ui.components.GroupPill
 import app.stillnote.ui.components.HandText
 import app.stillnote.ui.components.IconPaths
 import app.stillnote.ui.components.InkIcon
@@ -470,23 +474,76 @@ private fun PriorityOption(priority: Priority, selected: Boolean, onPick: () -> 
     }
 }
 
-/** A wrapping row of pills: every project, then "No project". */
+/**
+ * A wrapping row of pills: every project, then "No project". With project groups it has two
+ * steps: the groups and "No project", then the projects of one group under a ‹ back overline.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProjectPicker(draft: NewTaskDraft, viewModel: NewTaskViewModel, modifier: Modifier = Modifier) {
     val projects by viewModel.projects.collectAsStateWithLifecycle()
+    val groups by viewModel.projectGroups.collectAsStateWithLifecycle()
+    val chosen = draft.project.takeIf { draft.projectPicked }
+    val group = if (groups.enabled) draft.projectStep.shownGroup(chosen, groups) else null
     Column(
         modifier = modifier.padding(start = 22.dp, end = 18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Overline("Project")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            projects.forEach { name ->
-                Pill(name, selected = draft.projectPicked && draft.project == name) { viewModel.setProject(name) }
+        when {
+            !groups.enabled -> {
+                Overline("Project")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    projects.forEach { project -> ProjectPill(project.name, draft, viewModel) }
+                    Pill("No project", selected = draft.projectPicked && draft.project == null) { viewModel.setProject(null) }
+                }
             }
-            Pill("No project", selected = draft.projectPicked && draft.project == null) { viewModel.setProject(null) }
+            group == null -> {
+                Overline("Project")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    groups.names.forEach { name ->
+                        GroupPill(
+                            name = name,
+                            count = projects.count { it.group == name },
+                            holdsChoice = chosen != null && groups.of(chosen) == name,
+                            onOpen = { viewModel.showGroup(name) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                Pill("No project", selected = draft.projectPicked && draft.project == null) { viewModel.setProject(null) }
+            }
+            else -> {
+                // The overline is the way back to the groups: 14 tall as drawn, with a 48 dp target.
+                Box(Modifier.height(14.dp), contentAlignment = Alignment.CenterStart) {
+                    TapTarget(
+                        onClick = { viewModel.showGroup(null) },
+                        description = "Back to the groups",
+                        modifier = Modifier.requiredHeight(TapSize).offset(x = (-6).dp).padding(start = 6.dp, end = 12.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            InkIcon(StillIcons.ChevronLeft, 14.dp, strokeWidth = 2f)
+                            Overline("Project · $group")
+                        }
+                    }
+                }
+                // Past five rows the pills scroll inside the note.
+                FlowRow(
+                    modifier = Modifier
+                        .heightIn(max = 44.dp * 5 + 8.dp * 4)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    projects.filter { it.group == group }.forEach { project -> ProjectPill(project.name, draft, viewModel) }
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun ProjectPill(name: String, draft: NewTaskDraft, viewModel: NewTaskViewModel) {
+    Pill(name, selected = draft.projectPicked && draft.project == name) { viewModel.setProject(name) }
 }
 
 private val Priority.pickedTilt: Float

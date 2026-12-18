@@ -30,7 +30,7 @@ interface NotionApi {
     suspend fun schema(token: String, dataSourceId: String): Schema
 
     /** Every page that passes [filter], a Notion filter object. Trashed pages are left out. */
-    suspend fun query(token: String, dataSourceId: String, filter: JsonObject): List<RemotePage>
+    suspend fun query(token: String, dataSourceId: String, filter: JsonObject?): List<RemotePage>
 
     /** Returns the new page's id. */
     suspend fun createPage(token: String, dataSourceId: String, properties: JsonObject): String

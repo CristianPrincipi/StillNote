@@ -46,8 +46,12 @@ def prop(name, kind, pid, extra=None):
 
 
 class FakeNotion:
-    def __init__(self, mockup=False):
-        """With `mockup`, the databases are the five that setup step 2 shows in the design."""
+    def __init__(self, mockup=False, registry=False):
+        """With `mockup`, the databases are the five that setup step 2 shows in the design.
+
+        With `registry`, there is also the user's project registry "Progetti" (DESIGN.md §5.3):
+        Gruppo and Stato selects, filled in with `add_registry_row`.
+        """
         self.lock = threading.Lock()
         self.parents = {"page-home": "Home", "page-books": "Books", "page-work": "Work"}
         title = prop("Name", "title", "title")
@@ -92,6 +96,13 @@ class FakeNotion:
                     "Finished": prop("Finished", "date", "fin"),
                 }},
             }
+        if registry:
+            self.sources["ds-progetti"] = {"title": "Progetti", "parent": "page-home", "properties": {
+                "Name": title,
+                "Gruppo": prop("Gruppo", "select", "grp", select("Primario", "Secondario")),
+                "Stato": prop("Stato", "select", "st", select("Attivo", "In pausa", "Archiviato")),
+                "Cartella": prop("Cartella", "rich_text", "dir"),
+            }}
         self.pages = {}
         self.requests = []  # (method, path, status), oldest first
         self.queried = []  # the (on_or_after, on_or_before) of every query, oldest first
@@ -123,10 +134,30 @@ class FakeNotion:
         }
         return page_id
 
+    def add_registry_row(self, name, group, state="Attivo"):
+        """Adds a row to the project registry."""
+        page_id = str(uuid.uuid4())
+        self.pages[page_id] = {
+            "object": "page",
+            "id": page_id,
+            "created_time": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+            "in_trash": False,
+            "is_archived": False,
+            "parent": {"type": "data_source_id", "data_source_id": "ds-progetti"},
+            "properties": {
+                "Name": {"id": "title", "type": "title", "title": text(name)},
+                "Gruppo": {"id": "grp", "type": "select", "select": {"name": group} if group else None},
+                "Stato": {"id": "st", "type": "select", "select": {"name": state} if state else None},
+                "Cartella": {"id": "dir", "type": "rich_text", "rich_text": []},
+            },
+        }
+
     def tasks(self):
         """A plain summary of the pages in Tasks, for assertions."""
         out = []
         for page in self.pages.values():
+            if page["parent"]["data_source_id"] == "ds-progetti":  # a registry row, not a task
+                continue
             p = page["properties"]
             if " " not in p:  # pages written through the mockup's schema use other names
                 p = dict(p, **{" ": p.get("Done", {"checkbox": False}), "Date": p.get("Due", p.get("Date", {"date": None}))})

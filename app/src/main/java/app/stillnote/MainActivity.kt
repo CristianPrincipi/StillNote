@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) {
             // adb shell am start -n app.stillnote.debug/app.stillnote.MainActivity --ez demo true --es notion_url http://127.0.0.1:8787
             intent.getStringExtra("notion_url")?.let(app::setDebugNotionUrl)
-            if (intent.getBooleanExtra("demo", false)) app.enterDemo()
+            if (intent.getBooleanExtra("demo", false)) app.enterDemo(groups = intent.getBooleanExtra("demo_groups", false))
             if (intent.getBooleanExtra("render_widgets", false)) app.renderWidgetMockups(File(filesDir, "widgets"))
             if (intent.getBooleanExtra("pin_widget", false)) pinWidget(TodayWidgetReceiver::class.java)
             if (intent.getBooleanExtra("pin_project_widget", false)) pinWidget(ProjectWidgetReceiver::class.java)

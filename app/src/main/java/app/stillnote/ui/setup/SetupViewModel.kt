@@ -13,6 +13,7 @@ import app.stillnote.data.notion.Field
 import app.stillnote.data.notion.NotionAccount
 import app.stillnote.data.notion.NotionException
 import app.stillnote.data.notion.PropertyMapping
+import app.stillnote.data.notion.Registry
 import app.stillnote.data.notion.Schema
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +23,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class SetupStep { Welcome, Token, Database, Look }
+
+/** The rows of the optional Project groups box (DESIGN.md §4.1). */
+enum class RegistryRowKind(val label: String) { Registry("Registry"), Group("Group"), Status("Status") }
 
 /**
  * The first-run flow: Welcome, then either the two Notion steps or straight to "Choose a look".
@@ -76,6 +80,28 @@ class SetupViewModel(
     var picking by mutableStateOf<Field?>(null)
         private set
 
+    // Step 2, optional: the project registry and its Group and Status selects, by property id.
+    var registry by mutableStateOf<DataSource?>(null)
+        private set
+
+    /** The registry's properties; null while they are being read, or without a registry. */
+    var registrySchema by mutableStateOf<Schema?>(null)
+        private set
+    var registryGroup by mutableStateOf<String?>(null)
+        private set
+    var registryStatus by mutableStateOf<String?>(null)
+        private set
+
+    /** The project names the registry lists; null until they are read. */
+    var registryNames by mutableStateOf<List<String>?>(null)
+        private set
+
+    /** The registry row being picked, while that sheet is open. */
+    var pickingRegistry by mutableStateOf<RegistryRowKind?>(null)
+        private set
+
+    private var readingRegistry: Job? = null
+
     val handFont: StateFlow<HandFont?> =
         settings.handFont.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -87,7 +113,21 @@ class SetupViewModel(
     }
 
     private val mapping: PropertyMapping? get() = schema?.let { PropertyMapping.from(it, choices) }
-    val canContinue: Boolean get() = mapping != null
+
+    /** The Project groups box only applies once Project is matched. */
+    val projectMatched: Boolean get() = mapping?.project != null
+
+    /** A chosen registry needs its Group select. */
+    val canContinue: Boolean get() = mapping != null && (!projectMatched || registry == null || registryGroup != null)
+
+    /** How many of the Project select's options have a row in the registry, out of how many; null while unknown. */
+    val registryMatches: Pair<Int, Int>? get() {
+        val names = registryNames ?: return null
+        val schema = schema ?: return null
+        val projects = mapping?.projects(schema) ?: return null
+        val listed = names.map { it.trim().lowercase() }.toSet()
+        return projects.count { it.trim().lowercase() in listed } to projects.size
+    }
 
     private var reading: Job? = null
 
@@ -176,9 +216,17 @@ class SetupViewModel(
             try {
                 val read = account.schema(database) ?: return@launch
                 // The saved mapping wins for the database already in use.
-                val saved = account.database.first()?.takeIf { it.id == database.id }?.mapping
-                choices = saved?.choices() ?: PropertyMapping.guess(read)
+                val savedDatabase = account.database.first()?.takeIf { it.id == database.id }
+                choices = savedDatabase?.mapping?.choices() ?: PropertyMapping.guess(read)
                 schema = read
+                val savedRegistry = savedDatabase?.registry
+                when {
+                    savedRegistry != null -> databases.firstOrNull { it.id == savedRegistry.id }
+                        ?.let { readRegistry(it, savedRegistry.group, savedRegistry.status) }
+                    // An unchanged database whose registry was turned off keeps it off.
+                    savedDatabase != null -> clearRegistry()
+                    else -> guessRegistry(database)
+                }
             } catch (e: NotionException) {
                 databaseError = e.explain()
             }
@@ -198,14 +246,95 @@ class SetupViewModel(
 
     fun closePicker() {
         picking = null
+        pickingRegistry = null
+    }
+
+    fun pickRegistry(row: RegistryRowKind) {
+        pickingRegistry = row
+    }
+
+    /** Sets the registry, or its Group or Status select, for the row being picked; null means "Don't use". */
+    fun chooseRegistry(id: String?) {
+        val row = pickingRegistry ?: return
+        pickingRegistry = null
+        when (row) {
+            RegistryRowKind.Registry -> {
+                val source = databases.firstOrNull { it.id == id }
+                if (source == null) clearRegistry() else if (source.id != registry?.id) readRegistry(source, null, null)
+            }
+            RegistryRowKind.Group -> {
+                registryGroup = id
+                if (id != null && id == registryStatus) registryStatus = null
+            }
+            RegistryRowKind.Status -> {
+                registryStatus = id
+                if (id != null && id == registryGroup) registryGroup = null
+            }
+        }
+    }
+
+    private fun clearRegistry() {
+        readingRegistry?.cancel()
+        registry = null
+        registrySchema = null
+        registryGroup = null
+        registryStatus = null
+        registryNames = null
+    }
+
+    /**
+     * Picks a registry for a database that has none saved: one called Projects or Progetti, other
+     * than [tasks], with a select called Group or Gruppo. Otherwise there is none.
+     */
+    private suspend fun guessRegistry(tasks: DataSource) {
+        clearRegistry()
+        for (source in databases.filter { it.id != tasks.id && Registry.likely(it) }) {
+            val read = try {
+                account.schema(source)
+            } catch (e: NotionException) {
+                null
+            } ?: continue
+            val (group, status) = Registry.guess(read)
+            if (group != null) {
+                readRegistry(source, group, status, read)
+                return
+            }
+        }
+    }
+
+    /** Reads [source] as the registry, keeping [group] and [status] or else guessing them. */
+    private fun readRegistry(source: DataSource, group: String?, status: String?, read: Schema? = null) {
+        clearRegistry()
+        registry = source
+        readingRegistry = viewModelScope.launch {
+            try {
+                val schema = read ?: account.schema(source) ?: return@launch
+                val guessed = Registry.guess(schema)
+                val selects = Registry.candidates(schema).map { it.id }
+                registryGroup = group?.takeIf { it in selects } ?: guessed.first
+                registryStatus = if (group != null) status?.takeIf { it in selects } else guessed.second
+                registrySchema = schema
+                registryNames = account.registryNames(source)
+            } catch (e: NotionException) {
+                databaseError = e.explain()
+            }
+        }
     }
 
     /** Saves the database and its fields, starts syncing, and moves on. */
     fun next() {
         val database = selected ?: return
         val mapping = mapping ?: return
+        if (!canContinue) return
+        val source = registry
+        val group = registryGroup
+        val chosenRegistry = if (projectMatched && source != null && group != null) {
+            Registry(source.id, source.name, group, registryStatus)
+        } else {
+            null
+        }
         viewModelScope.launch {
-            account.choose(database, mapping)
+            account.choose(database, mapping, chosenRegistry)
             startSync()
             if (fromSettings) finished = true else step = SetupStep.Look
         }

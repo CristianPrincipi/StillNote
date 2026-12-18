@@ -6,12 +6,13 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-// Version 2 adds TaskRow.edited; 3 adds reminder and snoozedUntil. Each version's schema is in
+// Version 2 adds TaskRow.edited; 3 adds reminder and snoozedUntil; 4 adds the project registry's
+// two tables. Each version's schema is in
 // app/schemas, which the migrations are made from.
 @Database(
-    entities = [TaskRow::class, ProjectRow::class],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    entities = [TaskRow::class, ProjectRow::class, ProjectGroupRow::class, RegistryRow::class],
+    version = 4,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 abstract class StillDatabase : RoomDatabase() {
     abstract fun tasks(): TaskDao
