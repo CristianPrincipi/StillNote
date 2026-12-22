@@ -261,8 +261,9 @@ expect and the launch extras they use, such as `--ez demo true` for the sample t
 
 Not implemented yet:
 
-- A page per project, for renaming, deleting or reordering projects; tapping a project card's header
-  does nothing yet
+- A page per project. A project card's header opens a sheet that archives a project or deletes an
+  empty one made on the phone; renaming, reordering and deleting a project that is in Notion are
+  still done in Notion
 - A *Status* property for done; only a checkbox works today
 - Projects as a related database instead of a select
 - Translations; only English ships
